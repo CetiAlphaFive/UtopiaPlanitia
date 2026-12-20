@@ -82,8 +82,39 @@ branch has those), and no hooks into `omni_hetero()`.
 * The builder checked the estimators against hand calculations and against
   `grf::rank_average_treatment_effect.fit` (AUTOC and QINI agree to 6e-17),
   and the omnibus standard error against a simulation of random rankings
-  (0.0227 vs 0.0220); it did **not** run a Monte Carlo size or power study
-  of `dr_omnibus()` or `dr_vimp()`.
+  (0.0227 vs 0.0220).
+* **Measured size, coverage and power.** An independent Monte Carlo study on
+  *simulated* data (n in the hundreds; 6 standard-normal moderators, a
+  randomised treatment with known propensity 0.5, one forest learner, no
+  heterogeneity in the null design, and an effect that grows with one
+  moderator in the planted design) found the following. The numbers are
+  rejection rates at the 5% level unless stated, from 300 to 1000 replicates
+  (Monte Carlo error roughly 1 to 2 percentage points), and describe those
+  designs only.
+  * Sequential omnibus test (`dr_omnibus()`, n = 600): rejects 4.3% under no
+    heterogeneity and 100% on a planted effect.
+  * `dr_project()`: single-moderator projections reject 4.0 to 6.0%; the Holm
+    family-wise rate over six moderators is 4.25%; the joint tests reject 6.75
+    to 7.5%.
+  * `dr_curve()`: pointwise 95% intervals cover 92.3 to 94.7% for a smooth
+    continuous curve and 95.0 to 96.0% for factor levels; the uniform band
+    covered 90% (100 replicates).
+  * `dr_vimp()` (n = 600, four folds, planted moderator among six): under the
+    null the test rejects 4.3 to 6.1%, and the reported standard errors are
+    within 5% of the empirical spread of the estimates. Power for a real
+    planted moderator is only about 39% (relative importance about 0.16),
+    because the two error estimates come from different halves of the data.
+  * `dr_omnibus(method = "oof")`: the headline p-value rejects about 0.3%
+    (very conservative; power 98 to 100% on the planted effect). The pooled p
+    is **not** size-controlled: about 8 to 10% at the 5% level in the same
+    study.
+* **Not covered by these checks.** No simulation of the continuous curve with
+  weights or clusters (verified by construction and by hand calculation
+  only). That `dr_learner()` results are unchanged from 0.5.0 was checked
+  independently on the direct-learner configurations; for the mlr3 and
+  stacked-learner paths it rests on the builder's own check. Analytic RATE
+  standard errors were 16 to 18% above grf's bootstrap in one comparison
+  (conservative).
 * Pooled out-of-fold omnibus p-values are not guaranteed valid (above).
 * A stack's weights are fitted on all rows' outcomes, so the main-stage scores
   carry the small second-order leak already described for stacks; the tests

@@ -122,8 +122,11 @@ plot(curves)
 This runs in a few seconds with the default forest. Fits made by an older
 UtopiaPlanitia lack the stored learner specification: curves, projections and
 diagnostics still work, while `dr_vimp()` and the default `dr_omnibus()` ask
-for a refit. The omnibus and importance functions have not been checked by a
-simulation study of their size.
+for a refit. In simulations on simulated data at n in the hundreds, the sequential omnibus
+test rejected 4.3% at the 5% level under no heterogeneity, and variable
+importance rejected 4.3 to 6.1% under the null but had only about 39% power for
+a real planted moderator at n = 600; see the 0.6.0 notes in `NEWS.md` for the
+full list and what was not checked.
 
 ### Choosing learners
 
