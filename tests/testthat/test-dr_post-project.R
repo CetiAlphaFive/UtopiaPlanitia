@@ -15,6 +15,7 @@ proj_check <- function(f, cl, w) {
 }
 
 test_that("single-moderator slopes, HC3 and CR1 SEs and t p-values match by-hand computations", {
+  skip_if_not_installed("sandwich")
   d <- dp_d1(); f <- dp_fit(d); proj_check(f, NULL, NULL)
   set.seed(5); w <- runif(d$n, 0.5, 2); proj_check(dp_fit(d, weights = w), NULL, w)
   cl <- rep(seq_len(d$n / 4), each = 4); proj_check(dp_fit(d, weights = w, clusters = cl), cl, w)
