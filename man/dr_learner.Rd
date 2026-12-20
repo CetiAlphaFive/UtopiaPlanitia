@@ -233,7 +233,10 @@ scores always come from the main first stage, so with a stack they carry
 this too. When strict cross-fitting matters, use a single learner or
 \code{ensemble = "average"}. For the effect model, \code{second_stage = "nested"}
 repeats the whole first stage on the training folds only and so does not
-reuse the held-out fold (by construction; not measured with stacks).
+reuse the held-out fold (by construction, and measured with
+\code{c("frf", "bart")}: perturbing a fold's outcomes changed that fold's effect
+estimates by exactly 0). For stage 1, adding 10 to one outcome moved that
+row's own stacked prediction by 0.26 (n = 400); with \code{"average"} by 0.
 
 Missing values and factors follow the capability table.
 With \code{na.action = "native"}, learners whose \code{na_native} entry is \code{TRUE}

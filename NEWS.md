@@ -75,7 +75,21 @@
   with a stack they carry this too. When strict cross-fitting matters, use a
   single learner or `ensemble = "average"`. For the effect model,
   `second_stage = "nested"` repeats the first stage on the training folds
-  only (by construction; not measured with stacks).
+  only, and this is measured leak-free with a stack: with `c("frf", "bart")`,
+  perturbing the outcomes of fold 1 changed the fold-1 effect estimates by
+  exactly 0 (other folds moved). The reviewer's single-row check of stage 1
+  (n = 400, `c("frf", "bart")`, 5 folds): adding 10 to one outcome moved that
+  row's own stacked prediction by 0.26; with `ensemble = "average"` the change
+  was exactly 0.
+* **Failed learner fits are all reported.** Every failed learner fit now gets
+  one row in `$nuisance$fold_failures` (columns `nuisance`, `fold`,
+  `learner`, `reason`) and the warning gives the true count. A second warning
+  appears when a learner failed on every fold of a nuisance and so
+  contributes nothing to a stack. If the only learner fails, the call stops
+  with roadrunner's message. This also corrects an under-report present since
+  the first version of `dr_learner()`: only the first failure was recorded.
+  The default path (`learners = NULL`) no longer reads roadrunner's
+  capability table; only calls with learner names do.
 * **Evidence.** Simulation (one data set per cell, n = 500, true average
   effect 1, 5 folds, `second_stage = "crossfit"`; the z-score is (estimate -
   truth) / standard error, r is the correlation of the estimated and true
@@ -93,11 +107,12 @@
   600): z = 0.24 (frf), 0.55 (boosted_trees). One replicate per cell, so these
   show the pipeline recovers the truth, not how accurate it is. A live TabPFN
   run (n = 150, 3 folds, CPU) took 23 s and passed (z = 0.40). The full
-  `dr_learner` test files ran in 146.5 s on roadrunner 0.0.0.9086 (1210
-  expectations, 0 failed) and 71.9 s on 0.0.0.9085 (999 expectations, 0
-  failed, 45 skipped because they need the new `meep()`).
-* **R CMD check** (`--as-cran`, roadrunner 0.0.0.9085): 1 ERROR, 1 WARNING, 1
-  NOTE. The ERROR is in the tests and consists only of the 8 failures of
+  `dr_learner` test files (final re-validation) gave 1226 expectations on
+  roadrunner 0.0.0.9086 (139.7 s) and 1001 on 0.0.0.9085 (71.5 s), 0 failed
+  on both; 47 are skipped on 0.0.0.9085 because they need the new `meep()`.
+* **R CMD check** of record (`--as-cran`, roadrunner 0.0.0.9085, 217 s) was
+  run on commit 5867d40 with the final test files: 1 ERROR, 1 WARNING, 1
+  NOTE. The later documentation commit is not covered by it. The ERROR is in the tests and consists only of the 8 failures of
   `test-tabcf.R` that already existed (they need the TabPFN Python package).
   The WARNING is the CRAN-incoming check (roadrunner is not on CRAN and comes
   through `Remotes`; moved URLs). The NOTE is the compiler flags of this

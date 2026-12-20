@@ -562,7 +562,12 @@ outcomes of one fold): a single learner and `ensemble = "average"` leave that
 fold's predictions unchanged (difference 0); a stack does not, because its
 non-negative weights are fitted on all rows' outcomes. The ATE and scores
 come from the main stage 1, so they carry this with a stack; the nested
-second stage reruns stage 1 on training folds only. The roadrunner
+second stage reruns stage 1 on training folds only and was measured leak-free
+with a stack (fold-1 effect estimates changed by exactly 0 when fold-1 outcomes
+were perturbed). One stage-1 row check: +10 on one outcome moved its own
+stacked prediction by 0.26, by 0 with `ensemble = "average"`. Failed learner
+fits give one `fold_failures` row each; the default path never reads
+`meep_learners()`. The roadrunner
 integration is provisional until roadrunner pull request #3 is merged.
 
 ### Object contract (class `"dr_learner"`, `meta$schema = 1`)

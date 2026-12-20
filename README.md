@@ -131,8 +131,13 @@ Things to know:
   rows' outcomes, so a fold's stacked predictions move when that fold's
   outcomes change. Single learners and `ensemble = "average"` are exactly
   out-of-fold. If strict cross-fitting matters, use one of those, or
-  `second_stage = "nested"` for the effect model. The average effect and the
-  scores come from the main first stage.
+  `second_stage = "nested"` for the effect model (measured leak-free with a
+  stack). In one check, adding 10 to one outcome moved that row's own stacked
+  prediction by 0.26, and by exactly 0 with `"average"`. The average effect
+  and the scores come from the main first stage.
+* **Failed fits.** Every failed learner fit is one row of
+  `$nuisance$fold_failures` and is counted in a warning; a learner that
+  failed on every fold is flagged because a stack then drops it.
 * **TabPFN** is optional, needs the `tabpfn` package and a working Python
   environment, is slow, and on a CPU is limited to 5000 rows per fit. Nothing
   is downloaded when the package is installed or checked.
