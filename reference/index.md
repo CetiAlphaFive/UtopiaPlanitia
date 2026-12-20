@@ -94,3 +94,25 @@ Print, summary, and plot methods for loco() results (class loco_vimp).
   : Print LOCO Variable Importance
 - [`plot(`*`<loco_vimp>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/plot.loco_vimp.md)
   : Plot LOCO Variable Importance
+
+## DR-Learner
+
+Cross-fitted Kennedy DR-learner for average and conditional treatment
+effects, with compiled helpers.
+
+- [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+  : Kennedy DR-learner for heterogeneous treatment effects
+- [`dr_scores()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_scores.md)
+  : Extract the DR scores
+- [`dr_folds()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_folds.md)
+  : Assign cross-fitting folds
+- [`dr_pseudo()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_pseudo.md)
+  : Doubly robust pseudo-outcomes
+- [`dr_ate()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_ate.md)
+  : Average effect and standard error from DR scores
+- [`print(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
+  [`summary(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
+  [`print(`*`<summary.dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
+  [`predict(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
+  [`fitted(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
+  : Methods for dr_learner objects

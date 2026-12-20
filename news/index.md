@@ -2,6 +2,287 @@
 
 ## UtopiaPlanitia (development version)
 
+### `dr_learner()`: bart, boosted trees, TabPFN and stacks by name
+
+- **One-word learners.** On a roadrunner whose `meep()` exports
+  `meep_learners()` (version 0.0.0.9089 or later, on the main branch of
+  CetiAlphaFive/roadrunner; install it with
+  `remotes::install_github("CetiAlphaFive/roadrunner")`; it was
+  developed as pull request
+  [\#3](https://github.com/CetiAlphaFive/UtopiaPlanitia/issues/3) and
+  first tested as a build labelled 0.0.0.9086 (the build that became
+  roadrunner 0.0.0.9089)), `learners = "bart"`, `"boosted_trees"`,
+  `"tabpfn"`, `"frf"` or a stack such as `c("frf", "bart")` work on the
+  default engine. A bare character vector is used for both stages;
+  `list(nuisance = , effect = )` still chooses them separately. Valid
+  names and capabilities (target families, weights, missing values and
+  factors, seed, thread invariance) are read from
+  [`roadrunner::meep_learners()`](https://cetialphafive.github.io/roadrunner/reference/meep_learners.html),
+  not from a list in this package.
+
+- **What `meep()` is asked to do.** One call per stage fits only the
+  nuisances needed (the two arm models, plus the propensity only when
+  `e` is estimated), with `tune = "none"` and `calibrate = "none"`, on
+  this function’s folds, with the seed and threads forwarded; the effect
+  model is one call with an eager final fit. Per-learner arguments go in
+  `engine.args$bart`, `$boosted_trees`, `$enet`, `$tabpfn`, `$frf` (and
+  `$<name>_effect`). The lone `"frf"` (and the default) keeps its direct
+  fold loop, with identical results.
+
+- **Missing values and factors** follow the installed roadrunner’s
+  `meep_learners()` table, not a list in this package. The rule is
+  strict: with `na.action = "native"` (the default) and missing values
+  in the covariates, a set containing any learner that cannot take them
+  is an error before fitting; it names the learners actually concerned
+  and lists the native ones the table reports. Choose
+  `na.action = "impute"` to opt in: those learners then impute
+  (median/mode) inside each fit, the native ones use the values as they
+  are, and one message says which is which. If every learner is native,
+  `"impute"` has no effect and a warning names them. With roadrunner
+  0.0.0.9089 the native learners are `frf`, `boosted_trees` and
+  `tabpfn`; so `bart` is median-imputed under `"impute"`, and a set
+  mixing it with native learners, such as `c("frf", "bart")`, is an
+  error under `"native"`. A later roadrunner whose bart takes missing
+  values natively is picked up with no change in UtopiaPlanitia. This
+  was verified against a local, unpublished roadrunner build: `"bart"`
+  and `c("frf", "bart")` ran on data with missing values, with finite
+  nuisances and no fold failures. No released roadrunner does this
+  today.
+
+- **Missing-value messages fixed.** The warnings and errors about
+  missing values now name the learners actually concerned (they used to
+  be written from fixed assumptions), and the error lists the native
+  learners the table reports.
+
+- **Weights.** `bart` takes weights for a continuous target only, so
+  `bart` with `weights` and an estimated propensity, or with a binary
+  outcome, is an error before fitting. `tabpfn` and `plda` take no
+  weights.
+
+- **TabPFN** is optional (the `tabpfn` package is only suggested). It
+  needs a working Python environment, is slow on a CPU, takes no weights
+  and is limited to 5000 training rows per fit on a CPU. These limits
+  are checked with clear errors before anything is fitted, and a message
+  gives the number of fits. Nothing is installed or downloaded by this
+  package or by its checks.
+
+- **Old roadrunner.** With the released roadrunner 0.0.0.9085 everything
+  that worked before is unchanged (the forest by direct loop, the six
+  built-in names, the mlr3 engine); asking for `"bart"`,
+  `"boosted_trees"`, `"enet"`, `"tabpfn"` (or any other name, or `"frf"`
+  mixed with other names) stops with a message saying which roadrunner
+  is needed. The upgraded `meep()` is detected by feature, not by
+  version.
+
+- **Behaviour change.** With `weights` and an estimated propensity, the
+  propensity model is now weighted on the forest path and the mlr3
+  engine too (it already was on the meep path); the mlr3 propensity
+  learner must therefore support weights in that case. Results of
+  weighted calls with an estimated propensity on those two paths change;
+  all other results are unchanged. In the tester’s comparison with the
+  previous version, the estimated propensities moved by 0.24 (forest
+  path) and 0.08 (mlr3 path) while the outcome models were identical. In
+  the 17 other comparison cells (default forest, the six built-in names,
+  the mlr3 engine, weights with a known propensity, clusters, missing
+  values) the differences were exactly 0, on both roadrunner builds,
+  with the math library in its reproducible mode (`MKL_CBWR=COMPATIBLE`,
+  `MKL_NUM_THREADS=1`, `OMP_NUM_THREADS=1`). Without that mode, the mlr3
+  linear-model cells differ by about 1e-15 from run to run, even on one
+  build.
+
+- **Also.** The roadrunner engine stops early when `|seed| > 2^31 - 1`.
+  `meta$meep_api` records `"nuisances"`, `"legacy"` or `NA`;
+  `$nuisance$ensemble_weights` holds the stack weights of the meep path
+  (else `NULL`).
+
+- **Stacks are not strictly out-of-fold.** A single learner, or several
+  learners with `engine.args = list(meep = list(ensemble = "average"))`,
+  give exactly out-of-fold predictions (changing the outcomes of a fold
+  left that fold’s predictions unchanged, difference 0; measured for
+  `frf`, `bart`, `boosted_trees` and an average of two). A stack (the
+  default for several learners) fits its non-negative weights on all
+  rows’ outcomes, and in a check on simulated data a fold’s stacked
+  predictions moved by 0.14 to 1.3 when that fold’s outcomes were
+  changed. Its size in general is not bounded. The average effect and
+  the scores always come from the main first stage, so with a stack they
+  carry this too. When strict cross-fitting matters, use a single
+  learner or `ensemble = "average"`. For the effect model,
+  `second_stage = "nested"` repeats the first stage on the training
+  folds only, and this is measured leak-free with a stack: with
+  `c("frf", "bart")`, perturbing the outcomes of fold 1 changed the
+  fold-1 effect estimates by exactly 0 (other folds moved). The
+  reviewer’s single-row check of stage 1 (n = 400, `c("frf", "bart")`, 5
+  folds): adding 10 to one outcome moved that row’s own stacked
+  prediction by 0.26; with `ensemble = "average"` the change was exactly
+  0.
+
+- **Failed learner fits are all reported.** Every failed learner fit now
+  gets one row in `$nuisance$fold_failures` (columns `nuisance`, `fold`,
+  `learner`, `reason`) and the warning gives the true count. A second
+  warning appears when a learner failed on every fold of a nuisance and
+  so contributes nothing to a stack. If the only learner fails, the call
+  stops with roadrunner’s message. This also corrects an under-report
+  present since the first version of
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md):
+  only the first failure was recorded. The default path
+  (`learners = NULL`) no longer reads roadrunner’s capability table;
+  only calls with learner names do.
+
+- **Evidence.** Simulation (one data set per cell, n = 500, true average
+  effect 1, 5 folds, `second_stage = "crossfit"`; the z-score is
+  (estimate - truth) / standard error, r is the correlation of the
+  estimated and true CATE):
+
+  | learner       | propensity        |           z |           r |
+  |:--------------|:------------------|------------:|------------:|
+  | frf           | known / estimated | 1.01 / 0.84 | 0.78 / 0.76 |
+  | bart          | known / estimated | 1.29 / 1.33 | 0.89 / 0.91 |
+  | boosted_trees | known / estimated | 1.31 / 1.14 | 0.71 / 0.69 |
+  | frf + bart    | known / estimated | 1.28 / 1.32 | 0.89 / 0.91 |
+
+  A binary outcome (n = 600, estimated propensity): z = 1.79 (frf), 2.20
+  (bart), 1.72 (boosted_trees). Data with missing values and a factor (n
+  = 600): z = 0.24 (frf), 0.55 (boosted_trees). One replicate per cell,
+  so these show the pipeline recovers the truth, not how accurate it is.
+  A live TabPFN run (n = 150, 3 folds, CPU) took 23 s and passed (z =
+  0.40). The full `dr_learner` test files: in the last re-validation the
+  new learners file had 111 / 390 / 385 expectations on roadrunner
+  0.0.0.9085 / 0.0.0.9086 (the build that became roadrunner 0.0.0.9089)
+  / the local unpublished build, 0 failed on all three (the other `dr_`
+  files, 892 expectations, 0 failed on each build). The learners file
+  alone takes about 5 s on 0.0.0.9085 and about 100 s on the other two;
+  47 tests are skipped on 0.0.0.9085 because they need the new `meep()`.
+
+- **R CMD check** of record (`--as-cran`, roadrunner 0.0.0.9085, 217 s)
+  was run on commit 5867d40 with the test files of that time: 1 ERROR, 1
+  WARNING, 1 NOTE. It predates the missing-value message fix and the
+  rewritten missing-value tests, and the later documentation commits;
+  none is covered by it. The ERROR is in the tests and consists only of
+  the 8 failures of `test-tabcf.R` that already existed (they need the
+  TabPFN Python package). The WARNING is the CRAN-incoming check
+  (roadrunner is not on CRAN and comes through `Remotes`; moved URLs).
+  The NOTE is the compiler flags of this machine.
+
+### New: `dr_learner()`, a Kennedy DR-learner with a compiled core
+
+- **What it is.**
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+  estimates the average treatment effect and the conditional average
+  treatment effect (CATE) with the cross-fitted doubly robust learner of
+  Kennedy (2023). It does not use tidyhte or SuperLearner, and it has no
+  tidy syntax: vectors and data frames in, an S3 object
+  ([`print()`](https://rdrr.io/r/base/print.html),
+  [`summary()`](https://rdrr.io/r/base/summary.html),
+  [`predict()`](https://rdrr.io/r/stats/predict.html),
+  [`fitted()`](https://rdrr.io/r/stats/fitted.values.html)) out.
+
+  ``` r
+
+  fit <- dr_learner(Y, W, X, V = NULL, e = NULL, weights = NULL,
+                    clusters = NULL, folds = 5L, second_stage = "nested",
+                    engine = "roadrunner", learners = NULL)
+  ```
+
+- **Engines and learners.** `engine = "roadrunner"` (the default) uses
+  the roadrunner forest `frf()` for the outcome, propensity and effect
+  models, through a direct fold loop. Other `learners` values go through
+  [`roadrunner::meep()`](https://cetialphafive.github.io/roadrunner/reference/meep.html):
+  built-in names (`"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`,
+  `"bgam"`) or a list of meep adapters. On roadrunner 0.0.0.9085 (and
+  for adapter lists) the meep path also fits a pooled outcome model and
+  a treatment model, so it is slower than the direct path and is not
+  claimed to be fast. `engine = "mlr3"` takes any mlr3 regression or
+  classification `Learner`, including a `GraphLearner`, for the outcome,
+  propensity and effect models (default: 500-tree ranger forests; needs
+  ranger and mlr3learners). Folds are honoured, and every fit uses a
+  fresh clone of the learner.
+
+- **Three second stages.** `second_stage = "nested"` (the default)
+  repeats the whole first stage inside every outer fold, so no fold’s
+  own data reach its CATE; it needs `K >= 3` and costs about `K` times
+  the first stage. `"crossfit"` is tidyhte’s scheme: the effect model is
+  fit on the other folds’ scores. It is cheaper, but those scores used
+  nuisance models that saw the held-out fold. `"none"` skips the effect
+  model; then `tau` and
+  [`predict()`](https://rdrr.io/r/stats/predict.html) are unavailable.
+  The average effect and its standard error are the same under all
+  three. At n = 2000, p = 10, 100 trees, one thread the run time was
+  0.27 s (`"none"`), 0.46 s (`"crossfit"`) and 1.26 s (`"nested"`).
+
+- **Missing values and factors.** Missing values in `X` are passed to
+  the learner untouched and are never dropped or imputed by
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md).
+  Factors stay factors, and character columns become factors. A learner
+  that cannot take missing values or factors stops with an error that
+  names the learner; roadrunner built-in learners can instead be
+  median/mode imputed inside each fit with `na.action = "impute"`. `Y`
+  and `W` may not be missing.
+
+- **Known propensity, weights, clusters.** `e` may be a scalar or a
+  vector (known, never clipped) or `NULL` (estimated, clipped to
+  `pscore.bounds = c(0.01, 0.99)`). `weights` are sample weights. With
+  `clusters`, whole clusters share a fold and enter the standard error
+  as one unit. `V` selects a subset of `X` (by name or position) or a
+  separate table as the effect covariates. A binary `Y` gives an effect
+  on the risk-difference scale. Weights are used by the outcome models,
+  the propensity model (when it is estimated), the effect models and the
+  average effect, on every path (see “Behaviour change” below);
+  agreement with tidyhte under weights is checked only for a known
+  propensity.
+
+- **Compiled helpers.** Fold assignment (seeded, cluster-aware),
+  propensity clipping, the doubly robust pseudo-outcome and the mean
+  with plain, weighted or clustered standard error are in C++ and
+  exported as
+  [`dr_folds()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_folds.md),
+  [`dr_pseudo()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_pseudo.md)
+  and
+  [`dr_ate()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_ate.md);
+  [`dr_scores()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_scores.md)
+  extracts a fit’s scores. They do not read or change R’s random number
+  state. At 1e6 rows (one run, shared machine):
+  [`dr_folds()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_folds.md)
+  0.007 s vs 0.082 s for
+  [`sample()`](https://rdrr.io/r/base/sample.html);
+  [`dr_pseudo()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_pseudo.md)
+  0.010 s vs 0.016 s for the one-line R formula;
+  [`dr_ate()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_ate.md)
+  with 1e5 clusters 0.017 s vs 0.360 s for a
+  [`tapply()`](https://rdrr.io/r/base/tapply.html) version. Learner
+  fitting dominates the run time of
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md);
+  the compiled part is not the bottleneck.
+
+- **First compiled code in this package.** The package now has a `src/`
+  directory (Rcpp only, no Makevars), so installing from source needs a
+  C++ compiler. It also has a new required dependency:
+  `roadrunner (>= 0.0.0.9085)`, which is on GitHub, not CRAN
+  (`Remotes: CetiAlphaFive/roadrunner`). Because of that,
+  `R CMD check --as-cran` gives a WARNING in the “CRAN incoming
+  feasibility” check (unknown field `Remotes`; strong dependency not on
+  CRAN). The package is not CRAN-submittable while roadrunner is not on
+  CRAN. Test-only additions to Suggests: callr, R6, lgr, dplyr,
+  SuperLearner, pkgload, vimp (needed by tidyhte for the agreement
+  tests; `R CMD check` hides packages that are not declared, so five
+  tidyhte tests failed there until `vimp` was listed).
+
+- **Agreement with tidyhte 1.0.4.** With the same folds, a known
+  propensity and the same deterministic learner, the scores agree with
+  tidyhte to 2.7e-15 (largest absolute difference), and the average
+  effect and standard error agree (0.996884 and 0.124416 in the test).
+  Run time with the same nuisance learner family, n = 2000, p = 10, one
+  thread, no second stage (one run, shared machine): `"ols"` against
+  tidyhte with `SL.lm`, 0.049 s vs 0.453 s (9.2x); a 100-tree forest
+  against tidyhte with `SL.ranger` (100 trees), 0.25 s vs 4.22 s
+  (16.9x). These are single timings, not a benchmark.
+
+- **Not included yet.** Moderator curves, variable importance,
+  diagnostics and plots for `dr_learner` fits are planned next. A
+  planned follow-up will route the default roadrunner path through an
+  upgraded
+  [`roadrunner::meep()`](https://cetialphafive.github.io/roadrunner/reference/meep.html)
+  once that change is merged in roadrunner.
+
 ### `tabcf()` and `autocf()` release GPU memory after every TabPFN fit
 
 - **Bug fix, no change to results or API.** Each fitted TabPFN model
