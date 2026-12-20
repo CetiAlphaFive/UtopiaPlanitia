@@ -12,7 +12,9 @@ error (never dropped).}
 
 \item{weights}{\code{NULL} or non-negative numeric weights (not all zero).}
 
-\item{clusters}{\code{NULL} or a vector of cluster labels, same length.}
+\item{clusters}{\code{NULL} or a vector of cluster labels, same length as
+\code{scores}. Labels may be of any type but may not be missing: a \code{NA} label
+is an error (rows are never dropped or put in a cluster of their own).}
 
 \item{alpha}{Confidence level is \code{1 - alpha}.}
 }

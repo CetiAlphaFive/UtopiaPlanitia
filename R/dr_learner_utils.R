@@ -138,7 +138,9 @@ dr_pseudo <- function(Y, W, e, mu0, mu1) {
 #' @param scores Numeric vector of pseudo-outcomes; missing values are an
 #'   error (never dropped).
 #' @param weights `NULL` or non-negative numeric weights (not all zero).
-#' @param clusters `NULL` or a vector of cluster labels, same length.
+#' @param clusters `NULL` or a vector of cluster labels, same length as
+#'   `scores`. Labels may be of any type but may not be missing: a `NA` label
+#'   is an error (rows are never dropped or put in a cluster of their own).
 #' @param alpha Confidence level is `1 - alpha`.
 #' @return A list with `estimate`, `se` (`NA` with a warning when there is a
 #'   single cluster), `ci`, `alpha`, `n`, `n_clusters` and `weighted`.

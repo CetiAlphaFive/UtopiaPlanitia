@@ -53,3 +53,35 @@ vi <- cf_loco(cf)
 summary(vi)
 plot(vi)
 ```
+
+## DR-learner
+
+`dr_learner()` is a cross-fitted doubly robust learner (Kennedy, 2023) for the
+average treatment effect and the CATE. It takes plain vectors and data frames,
+handles missing values and factors natively, and does not need tidyhte or
+SuperLearner. The default engine is a [roadrunner](https://github.com/CetiAlphaFive/roadrunner)
+forest; `engine = "mlr3"` accepts any mlr3 learner.
+
+```r
+set.seed(1995)
+n <- 1000
+X <- data.frame(x1 = rnorm(n), x2 = rnorm(n))
+W <- rbinom(n, 1, 0.5)
+Y <- X$x1 + W * (1 + X$x2) + rnorm(n)   # average effect = 1
+
+fit <- dr_learner(Y, W, X, e = 0.5, folds = 5)  # e = 0.5: known propensity
+summary(fit)                                    # average effect and its SE
+head(fit$tau)                                   # out-of-fold CATE
+predict(fit, newdata = X[1:5, ])                # CATE for new rows
+```
+
+The default second stage (`"nested"`) repeats stage 1 inside each outer fold,
+so it costs about `K` times the stage-1 run time; `second_stage = "crossfit"`
+is cheaper. Moderator curves, variable importance, diagnostics and plots for
+`dr_learner` fits are not included yet.
+
+**Installation note.** `dr_learner()` has compiled code, so installing from
+source needs a C++ compiler. It also needs
+[roadrunner](https://github.com/CetiAlphaFive/roadrunner) (>= 0.0.0.9085),
+which is on GitHub, not CRAN; `pak::pak()` installs it automatically through
+the `Remotes` field.

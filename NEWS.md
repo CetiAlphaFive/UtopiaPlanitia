@@ -1,5 +1,83 @@
 # UtopiaPlanitia (development version)
 
+## New: `dr_learner()`, a Kennedy DR-learner with a compiled core
+
+* **What it is.** `dr_learner()` estimates the average treatment effect and
+  the conditional average treatment effect (CATE) with the cross-fitted
+  doubly robust learner of Kennedy (2023). It does not use tidyhte or
+  SuperLearner, and it has no tidy syntax: vectors and data frames in, an S3
+  object (`print()`, `summary()`, `predict()`, `fitted()`) out.
+
+  ```r
+  fit <- dr_learner(Y, W, X, V = NULL, e = NULL, weights = NULL,
+                    clusters = NULL, folds = 5L, second_stage = "nested",
+                    engine = "roadrunner", learners = NULL)
+  ```
+
+* **Engines and learners.** `engine = "roadrunner"` (the default) uses the
+  roadrunner forest `frf()` for the outcome, propensity and effect models,
+  through a direct fold loop. Other `learners` values go through
+  `roadrunner::meep()`: built-in names (`"ares"`, `"krls"`, `"ols"`,
+  `"logreg"`, `"plda"`, `"bgam"`) or a list of meep adapters. The meep path
+  also fits a pooled outcome model and a treatment model, so it is slower than
+  the direct path and is not claimed to be fast. `engine = "mlr3"` takes any
+  mlr3 regression or classification `Learner`, including a `GraphLearner`,
+  for the outcome, propensity and effect models (default: 500-tree ranger
+  forests; needs ranger and mlr3learners). Folds are honoured, and every fit
+  uses a fresh clone of the learner.
+* **Three second stages.** `second_stage = "nested"` (the default) repeats the
+  whole first stage inside every outer fold, so no fold's own data reach its
+  CATE; it needs `K >= 3` and costs about `K` times the first stage.
+  `"crossfit"` is tidyhte's scheme: the effect model is fit on the other
+  folds' scores. It is cheaper, but those scores used nuisance models that saw
+  the held-out fold. `"none"` skips the effect model; then `tau` and
+  `predict()` are unavailable. The average effect and its standard error are
+  the same under all three. At n = 2000, p = 10, 100 trees, one thread the
+  run time was 0.27 s (`"none"`), 0.46 s (`"crossfit"`) and 1.26 s
+  (`"nested"`).
+* **Missing values and factors.** Missing values in `X` are passed to the
+  learner untouched and are never dropped or imputed by `dr_learner()`.
+  Factors stay factors, and character columns become factors. A learner that
+  cannot take missing values or factors stops with an error that names the
+  learner; roadrunner built-in learners can instead be median/mode imputed
+  inside each fit with `na.action = "impute"`. `Y` and `W` may not be missing.
+* **Known propensity, weights, clusters.** `e` may be a scalar or a vector
+  (known, never clipped) or `NULL` (estimated, clipped to `pscore.bounds =
+  c(0.01, 0.99)`). `weights` are sample weights. With `clusters`, whole
+  clusters share a fold and enter the standard error as one unit. `V` selects
+  a subset of `X` (by name or position) or a separate table as the effect
+  covariates. A binary `Y` gives an effect on the risk-difference scale.
+* **Compiled helpers.** Fold assignment (seeded, cluster-aware), propensity
+  clipping, the doubly robust pseudo-outcome and the mean with plain,
+  weighted or clustered standard error are in C++ and exported as `dr_folds()`,
+  `dr_pseudo()` and `dr_ate()`; `dr_scores()` extracts a fit's scores. They do
+  not read or change R's random number state. At 1e6 rows (one run, shared
+  machine): `dr_folds()` 0.007 s vs 0.082 s for `sample()`; `dr_pseudo()` 0.010
+  s vs 0.016 s for the one-line R formula; `dr_ate()` with 1e5 clusters 0.017
+  s vs 0.360 s for a `tapply()` version. Learner fitting dominates the run
+  time of `dr_learner()`; the compiled part is not the bottleneck.
+* **First compiled code in this package.** The package now has a `src/`
+  directory (Rcpp only, no Makevars), so installing from source needs a C++
+  compiler. It also has a new required dependency: `roadrunner (>= 0.0.0.9085)`,
+  which is on GitHub, not CRAN (`Remotes: CetiAlphaFive/roadrunner`). Because
+  of that, `R CMD check --as-cran` gives a WARNING in the "CRAN incoming
+  feasibility" check (unknown field `Remotes`; strong dependency not on
+  CRAN). The package is not CRAN-submittable while roadrunner is not on CRAN.
+  Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner.
+* **Agreement with tidyhte 1.0.4.** With the same folds, a known propensity
+  and the same deterministic learner, the scores agree with tidyhte to
+  2.7e-15 (largest absolute difference), and the average effect and standard
+  error agree (0.996884 and 0.124416 in the test). Run time with the same
+  nuisance learner family, n = 2000, p = 10, one thread, no second stage
+  (one run, shared machine): `"ols"` against tidyhte with `SL.lm`, 0.049 s
+  vs 0.453 s (9.2x); a 100-tree forest against tidyhte with `SL.ranger`
+  (100 trees), 0.25 s vs 4.22 s (16.9x). These are single timings, not a
+  benchmark.
+* **Not included yet.** Moderator curves, variable importance, diagnostics
+  and plots for `dr_learner` fits are planned next. A planned follow-up will
+  route the default roadrunner path through an upgraded `roadrunner::meep()`
+  once that change is merged in roadrunner.
+
 ## `tabcf()` and `autocf()` release GPU memory after every TabPFN fit
 
 * **Bug fix, no change to results or API.** Each fitted TabPFN model keeps its
