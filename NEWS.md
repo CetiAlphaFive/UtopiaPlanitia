@@ -47,6 +47,12 @@
   clusters share a fold and enter the standard error as one unit. `V` selects
   a subset of `X` (by name or position) or a separate table as the effect
   covariates. A binary `Y` gives an effect on the risk-difference scale.
+  Weights are used by the outcome models, the effect models and the average
+  effect; the estimated propensity model is fit without them on the default
+  forest path and with the mlr3 engine, but with them on the roadrunner meep
+  path (paths to be made consistent next version; irrelevant when `e` is
+  known, and agreement with tidyhte under weights is checked only for a known
+  propensity).
 * **Compiled helpers.** Fold assignment (seeded, cluster-aware), propensity
   clipping, the doubly robust pseudo-outcome and the mean with plain,
   weighted or clustered standard error are in C++ and exported as `dr_folds()`,
@@ -63,7 +69,7 @@
   of that, `R CMD check --as-cran` gives a WARNING in the "CRAN incoming
   feasibility" check (unknown field `Remotes`; strong dependency not on
   CRAN). The package is not CRAN-submittable while roadrunner is not on CRAN.
-  Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner.
+  Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner, pkgload.
 * **Agreement with tidyhte 1.0.4.** With the same folds, a known propensity
   and the same deterministic learner, the scores agree with tidyhte to
   2.7e-15 (largest absolute difference), and the average effect and standard

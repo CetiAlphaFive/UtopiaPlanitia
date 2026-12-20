@@ -28,7 +28,9 @@
 #' * `"crossfit"`: tidyhte's scheme. The pseudo-outcomes of the main stage 1
 #'   are regressed on `V` on the other folds. Faster, but those
 #'   pseudo-outcomes used nuisance models trained on data that include the
-#'   held-out fold (a second-order dependence).
+#'   held-out fold (a second-order dependence). With a stacked effect
+#'   learner on the meep path, the stacking weights are also tuned on scores
+#'   that include each row's own; `"nested"` is not affected.
 #' * `"none"`: no effect model; `tau`, `effect_model` and `predict()` are
 #'   unavailable.
 #' The average effect and the scores always come from the main stage 1 and
@@ -91,7 +93,17 @@
 #'   of `X`, or a data.frame/matrix with `n` rows.
 #' @param e Known propensity score: a scalar or a length-`n` vector strictly
 #'   inside `(0, 1)`, or `NULL` to estimate it.
-#' @param weights `NULL` or non-negative sample weights.
+#' @param weights `NULL` or non-negative sample weights. The outcome models
+#'   (both arms), the effect models and the average effect and its standard
+#'   error always use the weights. The propensity model is fit WITHOUT the
+#'   weights on the default forest path and with the mlr3 engine (an mlr3
+#'   propensity learner must still declare support for observation weights
+#'   when weights are given), but WITH the weights on the roadrunner meep path
+#'   (any other roadrunner learner), which passes them to every model. This
+#'   only matters when the propensity is estimated; it is irrelevant when `e`
+#'   is supplied. Agreement with tidyhte under weights has been checked only
+#'   with a known propensity. The paths will be made consistent in the next
+#'   version.
 #' @param clusters `NULL` or a vector (length `n`) of cluster labels; whole
 #'   clusters share a fold and enter the standard error as one unit.
 #' @param folds A number of folds `K` (default 5) or a length-`n` vector of

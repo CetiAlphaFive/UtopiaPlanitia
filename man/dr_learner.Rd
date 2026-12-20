@@ -44,7 +44,17 @@ of \code{X}, or a data.frame/matrix with \code{n} rows.}
 \item{e}{Known propensity score: a scalar or a length-\code{n} vector strictly
 inside \verb{(0, 1)}, or \code{NULL} to estimate it.}
 
-\item{weights}{\code{NULL} or non-negative sample weights.}
+\item{weights}{\code{NULL} or non-negative sample weights. The outcome models
+(both arms), the effect models and the average effect and its standard
+error always use the weights. The propensity model is fit WITHOUT the
+weights on the default forest path and with the mlr3 engine (an mlr3
+propensity learner must still declare support for observation weights
+when weights are given), but WITH the weights on the roadrunner meep path
+(any other roadrunner learner), which passes them to every model. This
+only matters when the propensity is estimated; it is irrelevant when \code{e}
+is supplied. Agreement with tidyhte under weights has been checked only
+with a known propensity. The paths will be made consistent in the next
+version.}
 
 \item{clusters}{\code{NULL} or a vector (length \code{n}) of cluster labels; whole
 clusters share a fold and enter the standard error as one unit.}
@@ -122,7 +132,9 @@ times the stage-1 time.
 \item \code{"crossfit"}: tidyhte's scheme. The pseudo-outcomes of the main stage 1
 are regressed on \code{V} on the other folds. Faster, but those
 pseudo-outcomes used nuisance models trained on data that include the
-held-out fold (a second-order dependence).
+held-out fold (a second-order dependence). With a stacked effect
+learner on the meep path, the stacking weights are also tuned on scores
+that include each row's own; \code{"nested"} is not affected.
 \item \code{"none"}: no effect model; \code{tau}, \code{effect_model} and \code{predict()} are
 unavailable.
 The average effect and the scores always come from the main stage 1 and
