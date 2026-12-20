@@ -280,9 +280,9 @@
   }
   # sets with other names: no appending, check coverage from the table
   if (rr_new) {
-    tab <- .dr_tab(ctx)
     cover <- function(st, col, role, key, hint = "") {
       if (is.null(st$tokens) || legacy_only(st)) return(invisible(NULL))
+      tab <- .dr_tab(ctx)  # fetched only when by-name tokens need it
       ok <- tab[[col]][match(st$tokens, tab$learner)]
       if (!any(ok)) {
         can <- tab$learner[tab$channel == "learners" & tab[[col]]]
@@ -337,6 +337,7 @@
 
 .dr_rr_weight_precheck <- function(ctx, nu, ef) {
   if (is.null(ctx$weights) || !ctx$rr_new) return(invisible(NULL))
+  if (is.null(nu$tokens) && is.null(ef$tokens)) return(invisible(NULL))
   tab <- .dr_tab(ctx)
   stages <- list(nuisance = nu, effect = ef)
   if (ctx$second_stage == "none") stages$effect <- NULL
@@ -615,9 +616,24 @@
   fit
 }
 
+# One row per recorded failure. meep() records `fold_failures` as a list of
+# lists (nuisance, fold, learner, reason); a data frame is accepted too.
 .dr_fold_failures_df <- function(ff, nuisance_label) {
   if (is.null(ff) || NROW(ff) == 0L) return(NULL)
-  ff <- as.data.frame(ff, stringsAsFactors = FALSE)
+  if (!is.data.frame(ff)) {
+    rows <- lapply(ff, function(z) {
+      pick <- function(nms, default) {
+        hit <- intersect(nms, names(z))
+        if (length(hit) && length(z[[hit[1L]]])) as.character(z[[hit[1L]]][1L]) else default
+      }
+      data.frame(nuisance = pick(c("nuisance", "target"), nuisance_label),
+                 fold = pick(c("fold", "k"), NA_character_),
+                 learner = pick(c("learner", "name"), NA_character_),
+                 reason = pick(c("reason", "message", "error"), NA_character_),
+                 stringsAsFactors = FALSE)
+    })
+    return(do.call(rbind, rows))
+  }
   get1 <- function(nms, default) {
     hit <- intersect(nms, names(ff))
     if (length(hit)) as.character(ff[[hit[1L]]]) else rep(default, nrow(ff))

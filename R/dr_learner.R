@@ -226,7 +226,10 @@
 #'   that learner in every fit), `frf_effect`, `bart_effect`,
 #'   `boosted_trees_effect`, `tabpfn_effect` (override them for the effect
 #'   stage) and `meep` (extra arguments for the `meep()` calls, for example
-#'   `ensemble`, `tune`, `calibrate`, `encoding`). Arguments managed by this
+#'   `ensemble`, `tune`, `calibrate`, `encoding`; note that `tune`,
+#'   `calibrate` and `ensemble = "best"` select or fit on all rows'
+#'   out-of-fold predictions and outcomes, so they give up strict
+#'   out-of-fold nuisances in the same way a stack does). Arguments managed by this
 #'   function cannot be set. Names other than `frf`, `frf_effect` and `meep`
 #'   need the upgraded `meep()`. Must be empty for the mlr3 engine.
 #' @param verbose Report progress with `message()`.
@@ -370,8 +373,23 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
     }
   }
   if (!is.null(s1$fold_failures)) {
-    .dr_note(ctx, sprintf("%d learner fit(s) failed on some folds (see $nuisance$fold_failures).",
-                          nrow(s1$fold_failures)))
+    ff <- s1$fold_failures
+    .dr_note(ctx, sprintf("%d learner fit(s) failed on some folds (learner(s): %s; nuisance(s): %s; see $nuisance$fold_failures).",
+                          nrow(ff), paste(unique(ff$learner), collapse = ", "),
+                          paste(unique(ff$nuisance), collapse = ", ")))
+    # a learner that failed on every fold of a nuisance contributes nothing
+    ok_fold <- !is.na(suppressWarnings(as.integer(ff$fold)))
+    cnt <- tapply(ff$fold[ok_fold], list(ff$learner[ok_fold], ff$nuisance[ok_fold]),
+                  function(z) length(unique(z)))
+    if (!is.null(cnt)) {
+      full <- which(!is.na(cnt) & cnt >= K, arr.ind = TRUE)
+      if (nrow(full)) {
+        who <- unique(rownames(cnt)[full[, 1L]])
+        nus <- unique(colnames(cnt)[full[, 2L]])
+        .dr_note(ctx, sprintf("learner(s) %s failed on every fold for nuisance(s) %s and contribute nothing to the ensemble (a stack silently drops them); see $nuisance$fold_failures.",
+                              paste(who, collapse = ", "), paste(nus, collapse = ", ")))
+      }
+    }
   }
   phi <- dr_cpp_pseudo(Y, W, e_used, s1$mu0, s1$mu1)
   if (any(!is.finite(phi))) {

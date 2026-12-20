@@ -93,7 +93,10 @@ the learners.}
 that learner in every fit), \code{frf_effect}, \code{bart_effect},
 \code{boosted_trees_effect}, \code{tabpfn_effect} (override them for the effect
 stage) and \code{meep} (extra arguments for the \code{meep()} calls, for example
-\code{ensemble}, \code{tune}, \code{calibrate}, \code{encoding}). Arguments managed by this
+\code{ensemble}, \code{tune}, \code{calibrate}, \code{encoding}; note that \code{tune},
+\code{calibrate} and \code{ensemble = "best"} select or fit on all rows'
+out-of-fold predictions and outcomes, so they give up strict
+out-of-fold nuisances in the same way a stack does). Arguments managed by this
 function cannot be set. Names other than \code{frf}, \code{frf_effect} and \code{meep}
 need the upgraded \code{meep()}. Must be empty for the mlr3 engine.}
 
