@@ -107,10 +107,14 @@ An object of class \code{"dr_learner"}, a list with elements \code{call},
 \code{meta}, \code{n}, \code{K}, \code{folds}, \code{clusters}, \code{weights}, \code{Y}, \code{W}, \code{V},
 \code{x.names}, \code{nuisance} (out-of-fold \code{mu0}, \code{mu1}, \code{e} used in the score,
 \code{e.raw}, \code{e.known}, \code{n_clipped}, \code{fold_failures}, \code{ensemble_weights}
-(stack weights on the meep path, else \code{NULL})), \code{scores}, \code{ate},
+(stack weights on the meep path, else \code{NULL}), \code{learner_oof} (on the
+meep path a list of the per-learner out-of-fold prediction matrices
+\code{mu0}, \code{mu1} and \code{treatment}, else \code{NULL}) and \code{learner_cv} (meep's
+per-learner cross-validated loss table, else \code{NULL})), \code{scores}, \code{ate},
 \code{ate_sample} (when weights were given), \code{tau} (out-of-fold CATE),
-\code{effect_model}, \code{timing} and \code{warnings}. Use \code{\link[=dr_scores]{dr_scores()}} to get the
-scores.
+\code{effect_model}, \code{timing}, \code{warnings} and \code{spec} (the settings needed to
+rebuild the effect learner, used by \code{\link[=dr_vimp]{dr_vimp()}} and \code{\link[=dr_omnibus]{dr_omnibus()}}). Use
+\code{\link[=dr_scores]{dr_scores()}} to get the scores.
 }
 \description{
 Cross-fitted doubly robust learner (Kennedy, 2023) with a plain base-R
