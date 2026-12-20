@@ -61,7 +61,10 @@
 #' @param n_grid Number of grid points of a continuous curve.
 #' @param trim Tail fraction (weighted) excluded from the grid on each side.
 #' @param bw `NULL` (cross-validated) or a positive number, or a named
-#'   numeric vector of bandwidths by moderator, in units of the moderator.
+#'   numeric vector of bandwidths by moderator, in units of the moderator. The
+#'   cross-validated bandwidth is itself noisy: it can occasionally pick a much
+#'   smaller bandwidth and give a wiggly curve (the intervals remain valid).
+#'   Look at `$bandwidth` and supply `bw` to fix it.
 #' @param min_n Minimum rows for a level to be non-sparse, and (with 10) for
 #'   the smoothing window; a moderator with fewer than `2 * min_n` usable rows
 #'   is skipped.

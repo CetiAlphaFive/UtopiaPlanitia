@@ -99,7 +99,10 @@ With few folds each learner sees only a fraction of the data, which lowers
 power. Sample splitting uses half the folds for each of the two error
 estimates, so power is modest at around a thousand rows: a moderator with a
 real but moderate role can fail to reach significance, and non-significance
-is not evidence of no role.
+is not evidence of no role. Power is modest by design because the two error
+estimates come from different halves of the data (an unpaired contrast), and
+the estimated importance of a moderator with no role can come out slightly
+negative.
 
 \strong{Learner.} \code{learner = NULL} refits the fit's own effect learner (as chosen
 in \code{dr_learner(learners = )}, with its \code{engine.args}) on the main-stage

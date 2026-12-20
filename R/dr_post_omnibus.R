@@ -54,7 +54,10 @@
 #' arbitrary dependence between the folds (a degenerate fold contributes
 #' `p_k = 1`). The pooled statistics on all rows (`estimate`, `se`, `stat` and
 #' `p_pooled`) are reported but are not guaranteed valid: they ignore the
-#' dependence between folds.
+#' dependence between folds. `p_pooled` is not size-controlled: under no
+#' heterogeneity it rejects more often than its nominal level (roughly 8-10%
+#' at a nominal 5%), so the headline is `p`. The `"oof"` headline (twice the
+#' median of the fold p-values) is conservative by construction.
 #'
 #' No random numbers are used: the result is determined by the fit and
 #' `learner`. A warning is given when the smallest test fold has fewer than

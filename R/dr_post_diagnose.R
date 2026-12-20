@@ -24,6 +24,10 @@
 #' (refit to store them). On the direct forest and mlr3 paths there is one
 #' learner per nuisance.
 #'
+#' The propensity calibration slope is not meaningful when the true propensity
+#' is constant (a randomised design with an estimated propensity), and a forest
+#' propensity with few trees typically gives a slope below 1.
+#'
 #' @param fit A [dr_learner()] fit.
 #' @param alpha Intervals on the errors have level `1 - alpha`.
 #' @param bins Number of equal-count bins of the propensity calibration table.

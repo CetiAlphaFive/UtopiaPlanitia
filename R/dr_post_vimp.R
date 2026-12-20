@@ -43,7 +43,10 @@
 #' power. Sample splitting uses half the folds for each of the two error
 #' estimates, so power is modest at around a thousand rows: a moderator with a
 #' real but moderate role can fail to reach significance, and non-significance
-#' is not evidence of no role.
+#' is not evidence of no role. Power is modest by design because the two error
+#' estimates come from different halves of the data (an unpaired contrast), and
+#' the estimated importance of a moderator with no role can come out slightly
+#' negative.
 #'
 #' **Learner.** `learner = NULL` refits the fit's own effect learner (as chosen
 #' in `dr_learner(learners = )`, with its `engine.args`) on the main-stage

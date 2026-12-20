@@ -96,7 +96,10 @@ an error for \code{"none"}. The statistics are computed in each of the fit's
 arbitrary dependence between the folds (a degenerate fold contributes
 \code{p_k = 1}). The pooled statistics on all rows (\code{estimate}, \code{se}, \code{stat} and
 \code{p_pooled}) are reported but are not guaranteed valid: they ignore the
-dependence between folds.
+dependence between folds. \code{p_pooled} is not size-controlled: under no
+heterogeneity it rejects more often than its nominal level (roughly 8-10\%
+at a nominal 5\%), so the headline is \code{p}. The \code{"oof"} headline (twice the
+median of the fold p-values) is conservative by construction.
 
 No random numbers are used: the result is determined by the fit and
 \code{learner}. A warning is given when the smallest test fold has fewer than

@@ -50,6 +50,10 @@ treatment) and the stack weight (\code{NA} without a stack). Fits made by an old
 lack the per-learner predictions: their error and loss columns are \code{NA}
 (refit to store them). On the direct forest and mlr3 paths there is one
 learner per nuisance.
+
+The propensity calibration slope is not meaningful when the true propensity
+is constant (a randomised design with an estimated propensity), and a forest
+propensity with few trees typically gives a slope below 1.
 }
 \examples{
 set.seed(1)
