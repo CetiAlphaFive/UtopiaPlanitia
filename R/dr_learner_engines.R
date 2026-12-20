@@ -425,7 +425,7 @@
   if (in_ef) {
     N <- N + if (ctx$second_stage == "nested") K * K + (K + 1) else K + 1
   }
-  message(sprintf("tabpfn: about %d TabPFN fits (CPU, slow)%s; consider %sfewer rows or folds.",
+  message(sprintf("tabpfn: about %d TabPFN fits%s (slow without a GPU); consider %sfewer rows or folds.",
                   as.integer(N),
                   if (ctx$second_stage == "nested") " in the nested second stage" else "",
                   if (ctx$second_stage == "nested") "second_stage = \"crossfit\" or \"none\", " else ""))
