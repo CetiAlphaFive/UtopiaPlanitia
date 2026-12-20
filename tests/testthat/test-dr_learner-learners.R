@@ -276,26 +276,65 @@ test_that("M1 frf/boosted_trees take NA and factors; V keeps NA", {
     expect_s3_class(fit, "dr_learner"); expect_true(anyNA(fit$V))
   }
 })
-test_that("M2 NA with non-native learners errors before fitting", {
+# Amendment 3: NA handling is defined by the installed roadrunner's capability table, not by learner name.
+na_native_of <- function(lr) {
+  tb <- roadrunner::meep_learners(); tb <- tb[tb$channel == "learners", ]
+  stats::setNames(vapply(lr, function(x) isTRUE(tb$na_native[tb$learner == x]), logical(1)), lr)
+}
+m23_sets <- function() {
+  tb <- roadrunner::meep_learners(); tb <- tb[tb$channel == "learners", ]
+  non <- if (!all(tb$na_native[tb$learner == "ols"])) "ols" else tb$learner[!tb$na_native & tb$gaussian][1]
+  list("bart", c("frf", "bart"), c(non, "frf"), c("bart", non), non)
+}
+m23_ea <- list(frf = list(num.trees = 30), bart = list(n.trees = 30), boosted_trees = list(iterations = 30))
+test_that("M2 NA with learners the capability table calls non-native: error naming exactly them; NA-native sets run (table-driven)", {
   skip_if_no_new_roadrunner()
-  d <- genC(301)
-  for (cs in list(list("bart", "bart"), list(c("frf", "bart"), "bart"), list(c("ols", "frf"), "ols"))) {
-    t <- system.time(m <- err_msg(drl(d, e = 0.5, learners = cs[[1]])))[3]
-    expect_has(m, "missing values", cs[[2]]); expect_lt(t, 1)
-    rec(paste0("M2 ", paste(cs[[1]], collapse = "+")), msg = nchar(m))
-    expect_true(has(m, "frf") || has(m, "impute"), info = m)
-    if (identical(cs[[1]], c("frf", "bart"))) message("M2 stack message: ", m)
+  d <- genC(301, 300); f <- dr_folds(300, 3L, NULL, 7)
+  tb <- roadrunner::meep_learners(); native_all <- tb$learner[tb$channel == "learners" & tb$na_native]
+  for (lr in m23_sets()) {
+    nn <- lr[!na_native_of(lr)]; label <- paste(lr, collapse = "+")
+    if (length(nn) > 0) {
+      t <- system.time(m <- err_msg(drl(d, e = 0.5, folds = f, learners = lr, engine.args = m23_ea)))[3]
+      expect_has(m, "missing values"); expect_lt(t, 1)
+      seg <- sub(".*learner\\(s\\) (.*?) cannot take.*", "\\1", m, perl = TRUE)
+      rep <- strsplit(seg, ", ", fixed = TRUE)[[1]]
+      # every learner asked for that the table calls non-native is named; nothing NA-native is named.
+      # (a lone legacy "ols" expands to the ols + logreg pair, both non-native, so the reported set may be larger)
+      expect_true(all(nn %in% rep), info = paste(label, ":", seg)); expect_false(any(na_native_of(rep)), info = paste(label, ":", seg))
+      expect_false(any(rep %in% lr[na_native_of(lr)]))
+      for (x in native_all) expect_true(grepl(x, m, fixed = TRUE), info = paste(label, "lists native", x))
+      rec(paste0("M2 ", label), n_non_native = length(nn), errored = 1)
+    } else {
+      msgs <- character()
+      fit <- withCallingHandlers(drl(d, e = 0.5, folds = f, learners = lr, engine.args = m23_ea),
+        message = function(c) { msgs <<- c(msgs, conditionMessage(c)); invokeRestart("muffleMessage") })
+      expect_true(all(is.finite(fit$nuisance$mu0)) && all(is.finite(fit$nuisance$mu1)))
+      expect_true(NROW(fit$nuisance$fold_failures) == 0L)
+      expect_false(any(grepl("imput", msgs, ignore.case = TRUE))); expect_true(anyNA(fit$V))
+      rec(paste0("M2 ", label), n_non_native = 0, errored = 0)
+    }
   }
 })
-test_that("M3 impute with bart: one message, no per-fit warnings", {
+test_that("M3 na.action = impute: one message naming imputed/native learners, or a no-effect warning (table-driven)", {
   skip_if_no_new_roadrunner()
-  d <- genC(301); msgs <- character()
-  expect_no_warning(fit <- withCallingHandlers(
-    drl(d, e = 0.5, learners = "bart", na.action = "impute", folds = dr_folds(600, 5L, NULL, 7), engine.args = list(bart = list(n.trees = 30))),
-    message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }))
-  rec("M3", n_msgs = length(msgs), n_imput_msgs = sum(grepl("imput", msgs, ignore.case = TRUE)))
-  expect_equal(sum(grepl("imput", msgs, ignore.case = TRUE)), 1L)
-  expect_true(anyNA(fit$V)); expect_true(is.finite(fit$ate$estimate))
+  d <- genC(301, 300); f <- dr_folds(300, 3L, NULL, 7)
+  for (lr in m23_sets()) {
+    nn <- lr[!na_native_of(lr)]; nat <- lr[na_native_of(lr)]; label <- paste(lr, collapse = "+")
+    msgs <- character(); wrn <- character()
+    fit <- withCallingHandlers(drl(d, e = 0.5, folds = f, learners = lr, na.action = "impute", engine.args = m23_ea),
+      warning = function(c) { wrn <<- c(wrn, conditionMessage(c)); invokeRestart("muffleWarning") },
+      message = function(c) { msgs <<- c(msgs, conditionMessage(c)); invokeRestart("muffleMessage") })
+    expect_true(is.finite(fit$ate$estimate)); expect_true(anyNA(fit$V))
+    imsg <- msgs[grepl("imput", msgs, ignore.case = TRUE)]
+    if (length(nn) > 0) {
+      expect_length(imsg, 1L); for (x in c(nn, nat)) expect_true(grepl(x, imsg, fixed = TRUE), info = paste(label, x))
+      expect_length(wrn, 0L)                                   # no per-fit imputation warnings
+    } else {
+      expect_length(imsg, 0L); expect_length(wrn, 1L)
+      expect_true(grepl("no effect", wrn, fixed = TRUE)); for (x in nat) expect_true(grepl(x, wrn, fixed = TRUE), info = paste(label, x))
+    }
+    rec(paste0("M3 ", label), n_msgs = length(msgs), n_warn = length(wrn), n_imput_msgs = length(imsg))
+  }
 })
 test_that("M4 impute with frf only: one no-effect warning, same ATE", {
   skip_if_no_new_roadrunner()
