@@ -112,7 +112,8 @@
   of that, `R CMD check --as-cran` gives a WARNING in the "CRAN incoming
   feasibility" check (unknown field `Remotes`; strong dependency not on
   CRAN). The package is not CRAN-submittable while roadrunner is not on CRAN.
-  Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner, pkgload.
+  Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner, pkgload,
+  vimp (needed by tidyhte for the agreement tests; R CMD check hides undeclared packages).
 * **Agreement with tidyhte 1.0.4.** With the same folds, a known propensity
   and the same deterministic learner, the scores agree with tidyhte to
   2.7e-15 (largest absolute difference), and the average effect and standard
