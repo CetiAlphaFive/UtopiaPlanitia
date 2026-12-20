@@ -529,21 +529,42 @@ looks inside it.
 | `oof_from_final(model)` | Out-of-fold CATE taken from the final model when the engine already has it (meep path), else `NULL`. |
 | `path`, `effect_kind`, `describe` | Metadata stored in `meta`. |
 
-Engines: `"roadrunner"` with learner `"frf"` runs a direct fold loop over
-`roadrunner::frf()` (`meta$path = "direct"`); `"roadrunner"` with built-in
-names or adapters runs `roadrunner::meep()` (`meta$path = "meep"`);
+Engines: `"roadrunner"` with learner `"frf"` (alone) runs a direct fold loop
+over `roadrunner::frf()` (`meta$path = "direct"`); `"roadrunner"` with any
+other names or adapters runs `roadrunner::meep()` (`meta$path = "meep"`);
 `"mlr3"` runs a direct fold loop over fresh deep clones of mlr3 learners.
-A planned follow-up routes the default path through an upgraded
-`roadrunner::meep()` once that change is merged in roadrunner.
+
+Two meep API paths coexist (`meta$meep_api`). **Feature detection**
+(`.dr_rr_new_meep()`): the upgraded `meep()` (roadrunner 0.0.0.9086, pull
+request #3, unmerged) is recognised by `meep_learners` among the exports and
+`nuisances` among `meep()`'s formals, never by version number, and objects
+are looked up with `getExportedValue()` so nothing in the package refers to a
+name the old roadrunner lacks. On the new build, character learner sets use
+the `"nuisances"` path: one `meep()` call fitting only the arm models (plus
+the propensity when `e` is estimated), `tune = "none"`, `calibrate = "none"`,
+the orchestrator's folds, and an eager final fit for the effect model. On
+roadrunner 0.0.0.9085 (and for adapter lists on both builds) the `"legacy"`
+path keeps the earlier call. Valid names and capabilities come from
+`meep_learners()`; the pre-checks (coverage of the target families, missing
+values, weights, TabPFN row limit and fit count) are table-driven and run
+before any fitting. **Why the lone `"frf"` keeps its direct loop:** measured
+on the new build (n = 3000, p = 10, 500 trees, K = 5, one thread) the loop and
+`meep()` arms-only give identical out-of-fold values (max difference 0) in
+1.85 s vs 1.92 s (known `e`) and 3.87 s vs 4.02 s (estimated `e`); the
+difference is small, the loop must exist for 0.0.0.9085 anyway, and `meep()`
+would cross-fit the effect model that the loop fits once.
+
+Propensity weighting is the same on all paths: when `weights` are given and
+`e` is estimated, the propensity model is weighted (forest loop, meep, mlr3).
 
 ### Object contract (class `"dr_learner"`, `meta$schema = 1`)
 
 A list with `call`, `meta` (schema, package version, engine, path,
 second_stage, seed, na.action, pscore.bounds, propensity `"known"` or
 `"estimated"`, outcome_family, learners, roadrunner and mlr3 versions,
-threads), `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`, `x.names`,
+meep_api, threads), `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`, `x.names`,
 `nuisance` (out-of-fold `mu0`, `mu1`, `e` used in the score, `e.raw`,
-`e.known`, `n_clipped`, `fold_failures`), `scores`, `ate`, `ate_sample` (when
+`e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`), `scores`, `ate`, `ate_sample` (when
 weights were given), `tau` (out-of-fold CATE), `effect_model` (kind, fitted
 model, covariate template), `timing` and `warnings`. Later work (moderator
 curves, variable importance, diagnostics, plots) is meant to read these

@@ -1,5 +1,49 @@
 # UtopiaPlanitia (development version)
 
+## `dr_learner()`: bart, boosted trees, TabPFN and stacks by name
+
+* **One-word learners.** On a roadrunner whose `meep()` exports
+  `meep_learners()` (version 0.0.0.9086 or later; pull request #3 of
+  CetiAlphaFive/roadrunner, not yet merged), `learners = "bart"`,
+  `"boosted_trees"`, `"tabpfn"`, `"frf"` or a stack such as
+  `c("frf", "bart")` work on the default engine. A bare character vector is
+  used for both stages; `list(nuisance = , effect = )` still chooses them
+  separately. Valid names and capabilities (target families, weights, missing
+  values and factors, seed, thread invariance) are read from
+  `roadrunner::meep_learners()`, not from a list in this package.
+* **What `meep()` is asked to do.** One call per stage fits only the
+  nuisances needed (the two arm models, plus the propensity only when `e` is
+  estimated), with `tune = "none"` and `calibrate = "none"`, on this
+  function's folds, with the seed and threads forwarded; the effect model is
+  one call with an eager final fit. Per-learner arguments go in
+  `engine.args$bart`, `$boosted_trees`, `$enet`, `$tabpfn`, `$frf` (and
+  `$<name>_effect`). The lone `"frf"` (and the default) keeps its direct fold
+  loop, with identical results.
+* **Missing values and factors** follow the capability table: `frf`,
+  `boosted_trees` and `tabpfn` take them natively; with `na.action =
+  "native"` an error names the learners that cannot (so `"bart"` stops with an
+  informative error, and so does a mixed set such as `c("frf", "bart")`).
+* **TabPFN** is optional. Its limits (no weights, 5000 training rows per fit
+  on a CPU, Python environment, package installed) are checked with clear
+  errors before anything is fitted, and a message gives the number of fits.
+* **Old roadrunner.** With roadrunner 0.0.0.9085 everything that worked
+  before is unchanged; asking for `"bart"`, `"boosted_trees"`, `"enet"`,
+  `"tabpfn"` (or any other name, or `"frf"` mixed with other names) stops
+  with a message saying which roadrunner is needed. The upgraded `meep()` is
+  detected by feature, not by version.
+* **Behaviour change.** With `weights` and an estimated propensity, the
+  propensity model is now weighted on the forest path and the mlr3 engine too
+  (it already was on the meep path); the mlr3 propensity learner must
+  therefore support weights in that case. Results of weighted calls with an
+  estimated propensity on those two paths change; all other results are
+  unchanged.
+* **Also.** The roadrunner engine stops early when `|seed| > 2^31 - 1`.
+  `meta$meep_api` records `"nuisances"`, `"legacy"` or `NA`;
+  `$nuisance$ensemble_weights` holds the stack weights of the meep path (else
+  `NULL`). A stacked meep cross-fit is exactly out-of-fold per learner but the
+  stack weights use all rows (second order); `second_stage = "nested"` is not
+  affected.
+
 ## New: `dr_learner()`, a Kennedy DR-learner with a compiled core
 
 * **What it is.** `dr_learner()` estimates the average treatment effect and
@@ -18,9 +62,10 @@
   roadrunner forest `frf()` for the outcome, propensity and effect models,
   through a direct fold loop. Other `learners` values go through
   `roadrunner::meep()`: built-in names (`"ares"`, `"krls"`, `"ols"`,
-  `"logreg"`, `"plda"`, `"bgam"`) or a list of meep adapters. The meep path
-  also fits a pooled outcome model and a treatment model, so it is slower than
-  the direct path and is not claimed to be fast. `engine = "mlr3"` takes any
+  `"logreg"`, `"plda"`, `"bgam"`) or a list of meep adapters. On roadrunner
+  0.0.0.9085 (and for adapter lists) the meep path also fits a pooled outcome
+  model and a treatment model, so it is slower than the direct path and is
+  not claimed to be fast. `engine = "mlr3"` takes any
   mlr3 regression or classification `Learner`, including a `GraphLearner`,
   for the outcome, propensity and effect models (default: 500-tree ranger
   forests; needs ranger and mlr3learners). Folds are honoured, and every fit
@@ -47,12 +92,10 @@
   clusters share a fold and enter the standard error as one unit. `V` selects
   a subset of `X` (by name or position) or a separate table as the effect
   covariates. A binary `Y` gives an effect on the risk-difference scale.
-  Weights are used by the outcome models, the effect models and the average
-  effect; the estimated propensity model is fit without them on the default
-  forest path and with the mlr3 engine, but with them on the roadrunner meep
-  path (paths to be made consistent next version; irrelevant when `e` is
-  known, and agreement with tidyhte under weights is checked only for a known
-  propensity).
+  Weights are used by the outcome models, the propensity model (when it is
+  estimated), the effect models and the average effect, on every path (see
+  "Behaviour change" below); agreement with tidyhte under weights is checked
+  only for a known propensity.
 * **Compiled helpers.** Fold assignment (seeded, cluster-aware), propensity
   clipping, the doubly robust pseudo-outcome and the mean with plain,
   weighted or clustered standard error are in C++ and exported as `dr_folds()`,

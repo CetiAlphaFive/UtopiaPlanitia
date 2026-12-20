@@ -80,6 +80,35 @@ so it costs about `K` times the stage-1 run time; `second_stage = "crossfit"`
 is cheaper. Moderator curves, variable importance, diagnostics and plots for
 `dr_learner` fits are not included yet.
 
+### Choosing learners
+
+The default is a roadrunner forest. With a roadrunner whose `meep()` exports
+`meep_learners()` (0.0.0.9086 or later; an unmerged pull request for now),
+other learners are one word, and several words make a stack:
+
+| `learners =`      | targets          | NA / factors | weights                    | notes |
+|:------------------|:-----------------|:-------------|:---------------------------|:------|
+| `"frf"` (default) | both             | native       | yes                        | direct loop, any roadrunner |
+| `"bart"`          | both             | expanded / imputed | continuous targets only | roadrunner's own bart |
+| `"boosted_trees"` | both             | native       | yes                        | |
+| `"enet"`          | binary only      | expanded / imputed | binary only          | pair with another learner |
+| `"tabpfn"`        | both             | native       | no                         | optional `tabpfn` package, Python, CPU limit 5000 rows, slow |
+| `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | see `meep_learners()` | expanded / imputed | mostly | any supported roadrunner |
+
+(From `roadrunner::meep_learners()` of roadrunner 0.0.0.9086; the function is
+the source of truth.)
+
+```r
+fit_bart  <- dr_learner(Y, W, X, e = 0.5, learners = "bart")
+fit_stack <- dr_learner(Y, W, X, e = 0.5, learners = c("frf", "bart"))
+# fit_tab <- dr_learner(Y, W, X, e = 0.5, second_stage = "crossfit",
+#                       learners = "tabpfn")   # slow; needs Python and tabpfn
+```
+
+On the older roadrunner 0.0.0.9085 only `"frf"` and the six built-in names
+are available; other names stop with a message. Estimated propensity models
+are weighted whenever `weights` are given.
+
 **Installation note.** `dr_learner()` has compiled code, so installing from
 source needs a C++ compiler. It also needs
 [roadrunner](https://github.com/CetiAlphaFive/roadrunner) (>= 0.0.0.9085),
