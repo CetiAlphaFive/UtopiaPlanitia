@@ -4,7 +4,9 @@
 
 * **One-word learners.** On a roadrunner whose `meep()` exports
   `meep_learners()` (version 0.0.0.9086 or later; pull request #3 of
-  CetiAlphaFive/roadrunner, not yet merged), `learners = "bart"`,
+  CetiAlphaFive/roadrunner, not yet merged; until it is, install it with
+  `remotes::install_github("CetiAlphaFive/roadrunner", ref =
+  "feat/meep-nuisances")`; this wording is provisional), `learners = "bart"`,
   `"boosted_trees"`, `"tabpfn"`, `"frf"` or a stack such as
   `c("frf", "bart")` work on the default engine. A bare character vector is
   used for both stages; `list(nuisance = , effect = )` still chooses them
@@ -20,14 +22,27 @@
   `$<name>_effect`). The lone `"frf"` (and the default) keeps its direct fold
   loop, with identical results.
 * **Missing values and factors** follow the capability table: `frf`,
-  `boosted_trees` and `tabpfn` take them natively; with `na.action =
-  "native"` an error names the learners that cannot (so `"bart"` stops with an
-  informative error, and so does a mixed set such as `c("frf", "bart")`).
-* **TabPFN** is optional. Its limits (no weights, 5000 training rows per fit
-  on a CPU, Python environment, package installed) are checked with clear
-  errors before anything is fitted, and a message gives the number of fits.
-* **Old roadrunner.** With roadrunner 0.0.0.9085 everything that worked
-  before is unchanged; asking for `"bart"`, `"boosted_trees"`, `"enet"`,
+  `boosted_trees` and `tabpfn` take them natively. The rule is strict: with
+  `na.action = "native"` (the default) and missing values in the covariates,
+  an error names every learner in the set that cannot take them (so `"bart"`
+  stops, and so does a mixed set such as `c("frf", "bart")`). Choose
+  `na.action = "impute"` to opt in: those learners then impute (median/mode)
+  inside each fit and the native ones use the values as they are. `bart`
+  imputes today. It could take missing values natively only after further
+  roadrunner changes that are separate, unmerged pull requests; nothing here
+  depends on them, and this package would read the change from the table.
+* **Weights.** `bart` takes weights for a continuous target only, so `bart`
+  with `weights` and an estimated propensity, or with a binary outcome, is an
+  error before fitting. `tabpfn` and `plda` take no weights.
+* **TabPFN** is optional (the `tabpfn` package is only suggested). It needs a
+  working Python environment, is slow on a CPU, takes no weights and is
+  limited to 5000 training rows per fit on a CPU. These limits are checked
+  with clear errors before anything is fitted, and a message gives the number
+  of fits. Nothing is installed or downloaded by this package or by its
+  checks.
+* **Old roadrunner.** With the released roadrunner 0.0.0.9085 everything that
+  worked before is unchanged (the forest by direct loop, the six built-in
+  names, the mlr3 engine); asking for `"bart"`, `"boosted_trees"`, `"enet"`,
   `"tabpfn"` (or any other name, or `"frf"` mixed with other names) stops
   with a message saying which roadrunner is needed. The upgraded `meep()` is
   detected by feature, not by version.
@@ -36,13 +51,57 @@
   (it already was on the meep path); the mlr3 propensity learner must
   therefore support weights in that case. Results of weighted calls with an
   estimated propensity on those two paths change; all other results are
-  unchanged.
+  unchanged. In the tester's comparison with the previous version, the
+  estimated propensities moved by 0.24 (forest path) and 0.08 (mlr3 path)
+  while the outcome models were identical. In the 17 other comparison
+  cells (default forest, the six built-in names, the mlr3 engine, weights with
+  a known propensity, clusters, missing values) the differences were exactly 0, on both roadrunner builds, with the math
+  library in its reproducible mode (`MKL_CBWR=COMPATIBLE`,
+  `MKL_NUM_THREADS=1`, `OMP_NUM_THREADS=1`). Without that mode, the mlr3
+  linear-model cells differ by about 1e-15 from run to run, even on one build.
 * **Also.** The roadrunner engine stops early when `|seed| > 2^31 - 1`.
   `meta$meep_api` records `"nuisances"`, `"legacy"` or `NA`;
   `$nuisance$ensemble_weights` holds the stack weights of the meep path (else
-  `NULL`). A stacked meep cross-fit is exactly out-of-fold per learner but the
-  stack weights use all rows (second order); `second_stage = "nested"` is not
-  affected.
+  `NULL`).
+* **Stacks are not strictly out-of-fold.** A single learner, or several
+  learners with `engine.args = list(meep = list(ensemble = "average"))`, give
+  exactly out-of-fold predictions (changing the outcomes of a fold left that
+  fold's predictions unchanged, difference 0; measured for `frf`, `bart`,
+  `boosted_trees` and an average of two). A stack (the default for several
+  learners) fits its non-negative weights on all rows' outcomes, and in a
+  check on simulated data a fold's stacked predictions moved by 0.14 to 1.3
+  when that fold's outcomes were changed. Its size in general is not bounded.
+  The average effect and the scores always come from the main first stage, so
+  with a stack they carry this too. When strict cross-fitting matters, use a
+  single learner or `ensemble = "average"`. For the effect model,
+  `second_stage = "nested"` repeats the first stage on the training folds
+  only (by construction; not measured with stacks).
+* **Evidence.** Simulation (one data set per cell, n = 500, true average
+  effect 1, 5 folds, `second_stage = "crossfit"`; the z-score is (estimate -
+  truth) / standard error, r is the correlation of the estimated and true
+  CATE):
+
+  | learner | propensity | z | r |
+  |:--|:--|--:|--:|
+  | frf | known / estimated | 1.01 / 0.84 | 0.78 / 0.76 |
+  | bart | known / estimated | 1.29 / 1.33 | 0.89 / 0.91 |
+  | boosted_trees | known / estimated | 1.31 / 1.14 | 0.71 / 0.69 |
+  | frf + bart | known / estimated | 1.28 / 1.32 | 0.89 / 0.91 |
+
+  A binary outcome (n = 600, estimated propensity): z = 1.79 (frf), 2.20
+  (bart), 1.72 (boosted_trees). Data with missing values and a factor (n =
+  600): z = 0.24 (frf), 0.55 (boosted_trees). One replicate per cell, so these
+  show the pipeline recovers the truth, not how accurate it is. A live TabPFN
+  run (n = 150, 3 folds, CPU) took 23 s and passed (z = 0.40). The full
+  `dr_learner` test files ran in 146.5 s on roadrunner 0.0.0.9086 (1210
+  expectations, 0 failed) and 71.9 s on 0.0.0.9085 (999 expectations, 0
+  failed, 45 skipped because they need the new `meep()`).
+* **R CMD check** (`--as-cran`, roadrunner 0.0.0.9085): 1 ERROR, 1 WARNING, 1
+  NOTE. The ERROR is in the tests and consists only of the 8 failures of
+  `test-tabcf.R` that already existed (they need the TabPFN Python package).
+  The WARNING is the CRAN-incoming check (roadrunner is not on CRAN and comes
+  through `Remotes`; moved URLs). The NOTE is the compiler flags of this
+  machine.
 
 ## New: `dr_learner()`, a Kennedy DR-learner with a compiled core
 
@@ -113,7 +172,9 @@
   feasibility" check (unknown field `Remotes`; strong dependency not on
   CRAN). The package is not CRAN-submittable while roadrunner is not on CRAN.
   Test-only additions to Suggests: callr, R6, lgr, dplyr, SuperLearner, pkgload,
-  vimp (needed by tidyhte for the agreement tests; R CMD check hides undeclared packages).
+  vimp (needed by tidyhte for the agreement tests; `R CMD check` hides
+  packages that are not declared, so five tidyhte tests failed there until
+  `vimp` was listed).
 * **Agreement with tidyhte 1.0.4.** With the same folds, a known propensity
   and the same deterministic learner, the scores agree with tidyhte to
   2.7e-15 (largest absolute difference), and the average effect and standard

@@ -557,6 +557,14 @@ would cross-fit the effect model that the loop fits once.
 Propensity weighting is the same on all paths: when `weights` are given and
 `e` is estimated, the propensity model is weighted (forest loop, meep, mlr3).
 
+Out-of-fold property of the meep path (measured on 0.0.0.9086 by changing the
+outcomes of one fold): a single learner and `ensemble = "average"` leave that
+fold's predictions unchanged (difference 0); a stack does not, because its
+non-negative weights are fitted on all rows' outcomes. The ATE and scores
+come from the main stage 1, so they carry this with a stack; the nested
+second stage reruns stage 1 on training folds only. The roadrunner
+integration is provisional until roadrunner pull request #3 is merged.
+
 ### Object contract (class `"dr_learner"`, `meta$schema = 1`)
 
 A list with `call`, `meta` (schema, package version, engine, path,

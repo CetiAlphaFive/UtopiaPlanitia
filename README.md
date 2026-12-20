@@ -105,9 +105,37 @@ fit_stack <- dr_learner(Y, W, X, e = 0.5, learners = c("frf", "bart"))
 #                       learners = "tabpfn")   # slow; needs Python and tabpfn
 ```
 
-On the older roadrunner 0.0.0.9085 only `"frf"` and the six built-in names
-are available; other names stop with a message. Estimated propensity models
-are weighted whenever `weights` are given.
+On the released roadrunner 0.0.0.9085 only `"frf"` and the six built-in
+names (and the mlr3 engine) are available, exactly as before; other names stop
+with a message that says which roadrunner is needed. The upgraded `meep()` is
+roadrunner pull request #3 (version 0.0.0.9086) and is not merged yet. Until
+it is, install it with
+`remotes::install_github("CetiAlphaFive/roadrunner", ref = "feat/meep-nuisances")`;
+this wording is provisional.
+
+Things to know:
+
+* **Missing values.** `frf`, `boosted_trees` and `tabpfn` take missing values
+  and factors as they are. With the default `na.action = "native"`, a set that
+  contains a learner that cannot (such as `"bart"`) stops with an error naming
+  it. `na.action = "impute"` opts in to median/mode imputation inside each
+  fit for those learners. `bart` imputes today; native missing values for it
+  would need separate roadrunner changes that are not merged, so do not count
+  on them.
+* **Weights.** `bart` with `weights` and an estimated propensity (or a binary
+  outcome) is an error; `tabpfn` and `plda` take no weights. When `weights`
+  are given and `e` is estimated, the propensity model is weighted on every
+  path. This changes the numbers of the forest and mlr3 paths in that case
+  only.
+* **Stacks are not strictly out-of-fold.** A stack's weights are fitted on all
+  rows' outcomes, so a fold's stacked predictions move when that fold's
+  outcomes change. Single learners and `ensemble = "average"` are exactly
+  out-of-fold. If strict cross-fitting matters, use one of those, or
+  `second_stage = "nested"` for the effect model. The average effect and the
+  scores come from the main first stage.
+* **TabPFN** is optional, needs the `tabpfn` package and a working Python
+  environment, is slow, and on a CPU is limited to 5000 rows per fit. Nothing
+  is downloaded when the package is installed or checked.
 
 **Installation note.** `dr_learner()` has compiled code, so installing from
 source needs a C++ compiler. It also needs

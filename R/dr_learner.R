@@ -69,6 +69,15 @@
 #' | `"tabpfn"`                | upgraded `meep()`, the tabpfn package and Python       |
 #' | `c("frf", "bart")`, any combination with `"frf"` | upgraded `meep()`        |
 #'
+#' The upgraded `meep()` is roadrunner pull request #3 (version 0.0.0.9086),
+#' which is NOT merged yet. Until it is, install it from that branch, for
+#' example `remotes::install_github("CetiAlphaFive/roadrunner", ref =
+#' "feat/meep-nuisances")`; once merged, the default branch of roadrunner will
+#' do. This paragraph is provisional until then. With the released roadrunner
+#' 0.0.0.9085 everything from before works (the forest by direct loop, the six
+#' built-in names, the mlr3 engine) and the new names stop with an informative
+#' error.
+#'
 #' Valid names and what each can do are read from the capability table
 #' `roadrunner::meep_learners()` (one row per learner: which target families
 #' it fits, whether it takes observation weights, whether it takes missing
@@ -94,10 +103,20 @@
 #' pseudo-outcomes as the outcome and an eager final fit. Per-learner
 #' arguments go in `engine.args$bart`, `$boosted_trees`, `$enet`, `$tabpfn`
 #' and `$frf` (and `$<name>_effect` for the effect stage); `frf` in a stack
-#' defaults to 500 trees. The per-learner predictions are exactly
-#' out-of-fold; with a stack of several learners the stacking weights are
-#' fitted on all rows' outcomes, so the combination is not strictly out of
-#' fold (second order); `second_stage = "nested"` is not affected.
+#' defaults to 500 trees. A single learner, or several learners combined with
+#' `engine.args$meep = list(ensemble = "average")`, give exactly out-of-fold
+#' predictions (changing the outcomes in a fold left that fold's predictions
+#' unchanged, difference 0, for `frf`, `bart`, `boosted_trees` and an average
+#' of two). A stack (several learners, the default `ensemble = "stack"`) does
+#' NOT: its non-negative weights are fitted on all rows' outcomes, so a
+#' fold's stacked predictions move when that fold's outcomes change (in a
+#' check on simulated data the change was 0.14 to 1.3 in outcome units; its
+#' size in general is not bounded here). The average effect and the
+#' scores always come from the main first stage, so with a stack they carry
+#' this too. When strict cross-fitting matters, use a single learner or
+#' `ensemble = "average"`. For the effect model, `second_stage = "nested"`
+#' repeats the whole first stage on the training folds only and so does not
+#' reuse the held-out fold (by construction; not measured with stacks).
 #'
 #' Missing values and factors follow the capability table.
 #' With `na.action = "native"`, learners whose `na_native` entry is `TRUE`
@@ -108,7 +127,10 @@
 #' other learners impute (median/mode) inside each fit and the native ones use
 #' the values as they are. Factors are expanded inside the fit for learners
 #' that do not take them (see `encoding` in [roadrunner::meep()], settable
-#' through `engine.args$meep`). At `predict()`, rows with missing effect
+#' through `engine.args$meep`). `"bart"` imputes today when
+#' `na.action = "impute"` is chosen; whether a learner takes missing values is
+#' read from the table, so a later roadrunner could change that, but no such
+#' release exists now and nothing here relies on one. At `predict()`, rows with missing effect
 #' covariates get `NA` from learners that cannot take them (with
 #' roadrunner's own warning) unless the model was trained with
 #' `na.action = "impute"`.
@@ -173,8 +195,8 @@
 #'   propensity learner must therefore declare support for observation
 #'   weights when weights are given and `e` is estimated; on the meep path,
 #'   learners that cannot take weights for a fit that would be weighted (for
-#'   example `"tabpfn"` always, `"bart"` for the binary propensity) are
-#'   rejected before fitting. Agreement with tidyhte under weights has been
+#'   example `"tabpfn"` and `"plda"` always, `"bart"` for a binary outcome or
+#'   an estimated propensity) are rejected before fitting. Agreement with tidyhte under weights has been
 #'   checked only with a known propensity.
 #' @param clusters `NULL` or a vector (length `n`) of cluster labels; whole
 #'   clusters share a fold and enter the standard error as one unit.
