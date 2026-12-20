@@ -84,6 +84,64 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// dr_cpp_group_means
+List dr_cpp_group_means(NumericVector phi, Nullable<NumericVector> weights, IntegerVector group_codes, Nullable<IntegerVector> cluster_codes, bool want_if);
+RcppExport SEXP _UtopiaPlanitia_dr_cpp_group_means(SEXP phiSEXP, SEXP weightsSEXP, SEXP group_codesSEXP, SEXP cluster_codesSEXP, SEXP want_ifSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type group_codes(group_codesSEXP);
+    Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
+    Rcpp::traits::input_parameter< bool >::type want_if(want_ifSEXP);
+    rcpp_result_gen = Rcpp::wrap(dr_cpp_group_means(phi, weights, group_codes, cluster_codes, want_if));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dr_cpp_locpoly
+List dr_cpp_locpoly(NumericVector x, NumericVector phi, Nullable<NumericVector> weights, Nullable<IntegerVector> cluster_codes, NumericVector grid, double h, bool want_if, bool want_ll);
+RcppExport SEXP _UtopiaPlanitia_dr_cpp_locpoly(SEXP xSEXP, SEXP phiSEXP, SEXP weightsSEXP, SEXP cluster_codesSEXP, SEXP gridSEXP, SEXP hSEXP, SEXP want_ifSEXP, SEXP want_llSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< double >::type h(hSEXP);
+    Rcpp::traits::input_parameter< bool >::type want_if(want_ifSEXP);
+    Rcpp::traits::input_parameter< bool >::type want_ll(want_llSEXP);
+    rcpp_result_gen = Rcpp::wrap(dr_cpp_locpoly(x, phi, weights, cluster_codes, grid, h, want_if, want_ll));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dr_cpp_loclin_cv
+NumericMatrix dr_cpp_loclin_cv(NumericVector x, NumericVector phi, Nullable<NumericVector> weights, NumericVector hgrid);
+RcppExport SEXP _UtopiaPlanitia_dr_cpp_loclin_cv(SEXP xSEXP, SEXP phiSEXP, SEXP weightsSEXP, SEXP hgridSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type hgrid(hgridSEXP);
+    rcpp_result_gen = Rcpp::wrap(dr_cpp_loclin_cv(x, phi, weights, hgrid));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dr_cpp_rate
+List dr_cpp_rate(NumericVector phi, NumericVector priority, Nullable<NumericVector> weights, Nullable<IntegerVector> cluster_codes, int target);
+RcppExport SEXP _UtopiaPlanitia_dr_cpp_rate(SEXP phiSEXP, SEXP prioritySEXP, SEXP weightsSEXP, SEXP cluster_codesSEXP, SEXP targetSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type priority(prioritySEXP);
+    Rcpp::traits::input_parameter< Nullable<NumericVector> >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
+    Rcpp::traits::input_parameter< int >::type target(targetSEXP);
+    rcpp_result_gen = Rcpp::wrap(dr_cpp_rate(phi, priority, weights, cluster_codes, target));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_UtopiaPlanitia_dr_cpp_folds", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_folds, 4},
@@ -92,6 +150,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"_UtopiaPlanitia_dr_cpp_ate", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_ate, 3},
     {"_UtopiaPlanitia_dr_cpp_check_folds", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_check_folds, 4},
     {"_UtopiaPlanitia_dr_cpp_dense_codes", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_dense_codes, 1},
+    {"_UtopiaPlanitia_dr_cpp_group_means", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_group_means, 5},
+    {"_UtopiaPlanitia_dr_cpp_locpoly", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_locpoly, 8},
+    {"_UtopiaPlanitia_dr_cpp_loclin_cv", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_loclin_cv, 4},
+    {"_UtopiaPlanitia_dr_cpp_rate", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_rate, 5},
     {NULL, NULL, 0}
 };
 

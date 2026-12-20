@@ -25,3 +25,19 @@ dr_cpp_dense_codes <- function(x) {
     .Call(`_UtopiaPlanitia_dr_cpp_dense_codes`, x)
 }
 
+dr_cpp_group_means <- function(phi, weights, group_codes, cluster_codes, want_if) {
+    .Call(`_UtopiaPlanitia_dr_cpp_group_means`, phi, weights, group_codes, cluster_codes, want_if)
+}
+
+dr_cpp_locpoly <- function(x, phi, weights, cluster_codes, grid, h, want_if, want_ll) {
+    .Call(`_UtopiaPlanitia_dr_cpp_locpoly`, x, phi, weights, cluster_codes, grid, h, want_if, want_ll)
+}
+
+dr_cpp_loclin_cv <- function(x, phi, weights, hgrid) {
+    .Call(`_UtopiaPlanitia_dr_cpp_loclin_cv`, x, phi, weights, hgrid)
+}
+
+dr_cpp_rate <- function(phi, priority, weights, cluster_codes, target) {
+    .Call(`_UtopiaPlanitia_dr_cpp_rate`, phi, priority, weights, cluster_codes, target)
+}
+
