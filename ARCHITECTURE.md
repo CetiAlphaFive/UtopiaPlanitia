@@ -557,6 +557,15 @@ would cross-fit the effect model that the loop fits once.
 Propensity weighting is the same on all paths: when `weights` are given and
 `e` is estimated, the propensity model is weighted (forest loop, meep, mlr3).
 
+Missing values: which learners take them natively is read from the installed
+roadrunner's `meep_learners()` table (`na_native`), never from learner names.
+Under `na.action = "native"` a set with any non-native learner errors before
+fitting, naming the non-native learners and listing the native ones; under
+`"impute"` the non-native learners impute inside each fit and one message
+says which learners are imputed and which are used as they are. With
+roadrunner 0.0.0.9086 bart is non-native; a roadrunner whose table reports it
+native is picked up unchanged (checked on a local unpublished build).
+
 Out-of-fold property of the meep path (measured on 0.0.0.9086 by changing the
 outcomes of one fold): a single learner and `ensemble = "average"` leave that
 fold's predictions unchanged (difference 0); a stack does not, because its

@@ -21,16 +21,27 @@
   `engine.args$bart`, `$boosted_trees`, `$enet`, `$tabpfn`, `$frf` (and
   `$<name>_effect`). The lone `"frf"` (and the default) keeps its direct fold
   loop, with identical results.
-* **Missing values and factors** follow the capability table: `frf`,
-  `boosted_trees` and `tabpfn` take them natively. The rule is strict: with
-  `na.action = "native"` (the default) and missing values in the covariates,
-  an error names every learner in the set that cannot take them (so `"bart"`
-  stops, and so does a mixed set such as `c("frf", "bart")`). Choose
-  `na.action = "impute"` to opt in: those learners then impute (median/mode)
-  inside each fit and the native ones use the values as they are. `bart`
-  imputes today. It could take missing values natively only after further
-  roadrunner changes that are separate, unmerged pull requests; nothing here
-  depends on them, and this package would read the change from the table.
+* **Missing values and factors** follow the installed roadrunner's
+  `meep_learners()` table, not a list in this package. The rule is strict:
+  with `na.action = "native"` (the default) and missing values in the
+  covariates, a set containing any learner that cannot take them is an error
+  before fitting; it names the learners actually concerned and lists the
+  native ones the table reports. Choose `na.action = "impute"` to opt in:
+  those learners then impute (median/mode) inside each fit, the native ones
+  use the values as they are, and one message says which is which. If every
+  learner is native, `"impute"` has no effect and a warning names them. With
+  roadrunner 0.0.0.9086 (pull request #3) the native learners are `frf`,
+  `boosted_trees` and `tabpfn`; so `bart` is median-imputed under `"impute"`,
+  and a set mixing it with native learners, such as `c("frf", "bart")`, is an
+  error under `"native"`. A later roadrunner whose bart takes missing values
+  natively is picked up with no change in UtopiaPlanitia. This was verified
+  against a local, unpublished roadrunner build: `"bart"` and `c("frf",
+  "bart")` ran on data with missing values, with finite nuisances and no fold
+  failures. No released roadrunner does this today.
+* **Missing-value messages fixed.** The warnings and errors about missing
+  values now name the learners actually concerned (they used to be written
+  from fixed assumptions), and the error lists the native learners the table
+  reports.
 * **Weights.** `bart` takes weights for a continuous target only, so `bart`
   with `weights` and an estimated propensity, or with a binary outcome, is an
   error before fitting. `tabpfn` and `plda` take no weights.
@@ -107,12 +118,17 @@
   600): z = 0.24 (frf), 0.55 (boosted_trees). One replicate per cell, so these
   show the pipeline recovers the truth, not how accurate it is. A live TabPFN
   run (n = 150, 3 folds, CPU) took 23 s and passed (z = 0.40). The full
-  `dr_learner` test files (final re-validation) gave 1226 expectations on
-  roadrunner 0.0.0.9086 (139.7 s) and 1001 on 0.0.0.9085 (71.5 s), 0 failed
-  on both; 47 are skipped on 0.0.0.9085 because they need the new `meep()`.
+  `dr_learner` test files: in the last re-validation the new learners file
+  had 111 / 390 / 385 expectations on roadrunner 0.0.0.9085 / 0.0.0.9086 /
+  the local unpublished build, 0 failed on all three (the other `dr_` files,
+  892 expectations, 0 failed on each build). The learners file alone takes
+  about 5 s on 0.0.0.9085 and about 100 s on the other two; 47 tests are
+  skipped on 0.0.0.9085 because they need the new `meep()`.
 * **R CMD check** of record (`--as-cran`, roadrunner 0.0.0.9085, 217 s) was
-  run on commit 5867d40 with the final test files: 1 ERROR, 1 WARNING, 1
-  NOTE. The later documentation commit is not covered by it. The ERROR is in the tests and consists only of the 8 failures of
+  run on commit 5867d40 with the test files of that time: 1 ERROR, 1 WARNING,
+  1 NOTE. It predates the missing-value message fix and the rewritten
+  missing-value tests, and the later documentation commits; none is covered
+  by it. The ERROR is in the tests and consists only of the 8 failures of
   `test-tabcf.R` that already existed (they need the TabPFN Python package).
   The WARNING is the CRAN-incoming check (roadrunner is not on CRAN and comes
   through `Remotes`; moved URLs). The NOTE is the compiler flags of this

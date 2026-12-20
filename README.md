@@ -89,7 +89,7 @@ other learners are one word, and several words make a stack:
 | `learners =`      | targets          | NA / factors | weights                    | notes |
 |:------------------|:-----------------|:-------------|:---------------------------|:------|
 | `"frf"` (default) | both             | native       | yes                        | direct loop, any roadrunner |
-| `"bart"`          | both             | expanded / imputed | continuous targets only | roadrunner's own bart |
+| `"bart"`          | both             | expanded / imputed (0.0.0.9086) | continuous targets only | roadrunner's own bart |
 | `"boosted_trees"` | both             | native       | yes                        | |
 | `"enet"`          | binary only      | expanded / imputed | binary only          | pair with another learner |
 | `"tabpfn"`        | both             | native       | no                         | optional `tabpfn` package, Python, CPU limit 5000 rows, slow |
@@ -115,13 +115,18 @@ this wording is provisional.
 
 Things to know:
 
-* **Missing values.** `frf`, `boosted_trees` and `tabpfn` take missing values
-  and factors as they are. With the default `na.action = "native"`, a set that
-  contains a learner that cannot (such as `"bart"`) stops with an error naming
-  it. `na.action = "impute"` opts in to median/mode imputation inside each
-  fit for those learners. `bart` imputes today; native missing values for it
-  would need separate roadrunner changes that are not merged, so do not count
-  on them.
+* **Missing values.** Which learners take missing values natively is read
+  from the installed roadrunner's `meep_learners()` table. With roadrunner
+  0.0.0.9086 (pull request #3) these are `frf`, `boosted_trees` and `tabpfn`.
+  With the default `na.action = "native"`, a set that contains a learner that
+  cannot (so `"bart"` there, and `c("frf", "bart")`) stops with an error
+  naming it. `na.action = "impute"` opts in: those learners are
+  median/mode-imputed inside each fit (bart on 0.0.0.9086) and the native ones
+  use the values as they are. A later roadrunner whose bart takes missing
+  values natively is picked up with no change in UtopiaPlanitia (verified
+  against a local, unpublished roadrunner build: `"bart"` and `c("frf",
+  "bart")` ran on data with missing values, finite nuisances, no fold
+  failures). Do not count on it until such a roadrunner is released.
 * **Weights.** `bart` with `weights` and an estimated propensity (or a binary
   outcome) is an error; `tabpfn` and `plda` take no weights. When `weights`
   are given and `e` is estimated, the propensity model is weighted on every
