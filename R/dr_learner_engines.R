@@ -645,6 +645,29 @@
              stringsAsFactors = FALSE)
 }
 
+# Per-learner out-of-fold predictions returned by meep(): a list with the
+# n x L matrices of the nuisances that were fitted, or NULL.
+.dr_oof_matrix <- function(om) {
+  if (!is.list(om) || !length(om)) return(NULL)
+  keep <- intersect(c("mu0", "mu1", "treatment"), names(om))
+  if (!length(keep)) return(NULL)
+  out <- lapply(om[keep], function(m) if (is.matrix(m) && is.numeric(m)) m else NULL)
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (!length(out)) NULL else out
+}
+
+# meep()'s per-learner cross-validated loss table as a plain data.frame.
+.dr_learner_cv <- function(cv) {
+  if (!is.data.frame(cv) || !nrow(cv)) return(NULL)
+  need <- c("nuisance", "learner", "loss", "metric")
+  if (!all(need %in% names(cv))) return(NULL)
+  out <- cv[, need, drop = FALSE]
+  out$nuisance <- as.character(out$nuisance); out$learner <- as.character(out$learner)
+  out$metric <- as.character(out$metric)
+  rownames(out) <- NULL
+  out
+}
+
 .dr_meep_stage1 <- function(ctx, st) {
   force(st)
   function(rows, fold_ids) {
@@ -663,7 +686,11 @@
     list(mu0 = as.numeric(fit$mu0_hat_oof), mu1 = as.numeric(fit$mu1_hat_oof),
          ehat = if (ctx$estimating) as.numeric(fit$d_hat_oof) else NULL,
          fold_failures = .dr_fold_failures_df(fit$fold_failures, "meep"),
-         ensemble_weights = if (length(ew)) ew else NULL)
+         ensemble_weights = if (length(ew)) ew else NULL,
+         # extras kept for the post-estimation tools (dr_diagnose()); the
+         # nested stage-1 calls ignore them
+         oof_matrix = .dr_oof_matrix(fit$oof_matrix),
+         learner_cv = .dr_learner_cv(fit$learner_cv_perf))
   }
 }
 

@@ -243,10 +243,14 @@
 #'   `meta`, `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`,
 #'   `x.names`, `nuisance` (out-of-fold `mu0`, `mu1`, `e` used in the score,
 #'   `e.raw`, `e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`
-#'   (stack weights on the meep path, else `NULL`)), `scores`, `ate`,
+#'   (stack weights on the meep path, else `NULL`), `learner_oof` (on the
+#'   meep path a list of the per-learner out-of-fold prediction matrices
+#'   `mu0`, `mu1` and `treatment`, else `NULL`) and `learner_cv` (meep's
+#'   per-learner cross-validated loss table, else `NULL`)), `scores`, `ate`,
 #'   `ate_sample` (when weights were given), `tau` (out-of-fold CATE),
-#'   `effect_model`, `timing` and `warnings`. Use [dr_scores()] to get the
-#'   scores.
+#'   `effect_model`, `timing`, `warnings` and `spec` (the settings needed to
+#'   rebuild the effect learner, used by [dr_vimp()] and [dr_omnibus()]). Use
+#'   [dr_scores()] to get the scores.
 #'
 #' @references
 #' Kennedy, E. H. (2023). Towards optimal doubly robust estimation of
@@ -466,12 +470,19 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
     nuisance = list(mu0 = s1$mu0, mu1 = s1$mu1, e = e_used, e.raw = e_raw,
                     e.known = e_known, n_clipped = n_clipped,
                     fold_failures = s1$fold_failures,
-                    ensemble_weights = s1$ensemble_weights),
+                    ensemble_weights = s1$ensemble_weights,
+                    learner_oof = if (is.null(s1$oof_matrix)) NULL else
+                      list(mu0 = s1$oof_matrix$mu0, mu1 = s1$oof_matrix$mu1,
+                           treatment = s1$oof_matrix$treatment),
+                    learner_cv = s1$learner_cv),
     scores = phi, ate = ate, ate_sample = ate_sample, tau = tau,
     effect_model = effect_model,
     timing = c(nuisance = t_nuis, effect = t_eff,
                total = proc.time()[["elapsed"]] - t_start),
-    warnings = warns
+    warnings = warns,
+    spec = list(engine = engine, learners = learners, engine.args = engine.args,
+                na.action = na.action, threads = threads, seed = seed,
+                pscore.bounds = pscore.bounds, schema = 1L)
   ), class = "dr_learner")
 }
 
