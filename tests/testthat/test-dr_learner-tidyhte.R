@@ -16,7 +16,7 @@ tidyhte_run <- function(Y, W, X1, X2, ps, uid, f, weights = NULL) {
 }
 skip_tidyhte <- function() {
   skip_if_not_installed("tidyhte"); skip_if_not_installed("dplyr")
-  skip_if_not_installed("SuperLearner")
+  skip_if_not_installed("SuperLearner"); skip_if_not_installed("vimp")
 }
 quiet <- function(expr) suppressMessages(suppressWarnings(utils::capture.output(v <- force(expr), type = "output")))
 run_th <- function(...) { v <- NULL; utils::capture.output(v <- suppressMessages(tidyhte_run(...))); v }

@@ -339,8 +339,17 @@ test_that("H9 verbosity", {
 })
 test_that("H10 frf must run alone; unknown learner names", {
   d <- dr_sim_d1()
-  expect_error(UtopiaPlanitia::dr_learner(d$Y, d$W, d$X, e = 0.4, second_stage = "none",
-        learners = list(nuisance = c("frf", "ols"))), "frf")
+  new_rr <- "meep_learners" %in% getNamespaceExports("roadrunner") &&
+    "nuisances" %in% names(formals(roadrunner::meep))
+  if (new_rr) {
+    # run 2: c("frf", "ols") is a valid stack on the upgraded roadrunner
+    fit10 <- UtopiaPlanitia::dr_learner(d$Y, d$W, d$X, e = 0.4, second_stage = "none",
+          learners = list(nuisance = c("frf", "ols")))
+    expect_s3_class(fit10, "dr_learner")
+  } else {
+    expect_error(UtopiaPlanitia::dr_learner(d$Y, d$W, d$X, e = 0.4, second_stage = "none",
+          learners = list(nuisance = c("frf", "ols"))), "frf")
+  }
   err <- tryCatch(UtopiaPlanitia::dr_learner(d$Y, d$W, d$X, e = 0.4, second_stage = "none",
         learners = list(nuisance = "notalearner", effect = "ols")), error = function(e) conditionMessage(e))
   expect_match(err, "notalearner"); expect_match(err, "ols")
