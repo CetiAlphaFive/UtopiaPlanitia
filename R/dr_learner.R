@@ -63,17 +63,15 @@
 #' |:--------------------------|:-------------------------------------------------------|
 #' | `NULL`, `"frf"`           | any supported roadrunner (direct loop)                 |
 #' | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | any supported roadrunner |
-#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9086+)    |
+#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9089+)    |
 #' | `"boosted_trees"`         | upgraded `meep()`                                      |
 #' | `"enet"`                  | upgraded `meep()`; binary targets only                 |
 #' | `"tabpfn"`                | upgraded `meep()`, the tabpfn package and Python       |
 #' | `c("frf", "bart")`, any combination with `"frf"` | upgraded `meep()`        |
 #'
-#' The upgraded `meep()` is roadrunner pull request #3 (version 0.0.0.9086),
-#' which is NOT merged yet. Until it is, install it from that branch, for
-#' example `remotes::install_github("CetiAlphaFive/roadrunner", ref =
-#' "feat/meep-nuisances")`; once merged, the default branch of roadrunner will
-#' do. This paragraph is provisional until then. With the released roadrunner
+#' The upgraded `meep()` is on the main branch of roadrunner (version
+#' 0.0.0.9089 or later); install it with
+#' `remotes::install_github("CetiAlphaFive/roadrunner")`. With the released roadrunner
 #' 0.0.0.9085 everything from before works (the forest by direct loop, the six
 #' built-in names, the mlr3 engine) and the new names stop with an informative
 #' error.
@@ -131,7 +129,7 @@
 #' learner errors). With `na.action = "impute"` the non-native learners
 #' impute (median/mode) inside each fit and the native ones use the values as
 #' they are; if every learner is native the option has no effect and a
-#' warning names them. With roadrunner 0.0.0.9086, `frf`, `boosted_trees`
+#' warning names them. With roadrunner 0.0.0.9089, `frf`, `boosted_trees`
 #' and `tabpfn` are native and `bart` is not (so it is median-imputed under
 #' `"impute"`, and `c("frf", "bart")` errors under `"native"`); a roadrunner
 #' whose table reports `bart` as native passes the values through, with no

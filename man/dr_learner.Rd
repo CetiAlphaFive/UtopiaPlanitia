@@ -179,7 +179,7 @@ average). The weights of a stack are returned in
    \code{learners} \tab needs \cr
    \code{NULL}, \code{"frf"} \tab any supported roadrunner (direct loop) \cr
    \code{"ares"}, \code{"krls"}, \code{"ols"}, \code{"logreg"}, \code{"plda"}, \code{"bgam"} \tab any supported roadrunner \cr
-   \code{"bart"} \tab roadrunner with the upgraded \code{meep()} (0.0.0.9086+) \cr
+   \code{"bart"} \tab roadrunner with the upgraded \code{meep()} (0.0.0.9089+) \cr
    \code{"boosted_trees"} \tab upgraded \code{meep()} \cr
    \code{"enet"} \tab upgraded \code{meep()}; binary targets only \cr
    \code{"tabpfn"} \tab upgraded \code{meep()}, the tabpfn package and Python \cr
@@ -187,10 +187,9 @@ average). The weights of a stack are returned in
 }
 
 
-The upgraded \code{meep()} is roadrunner pull request #3 (version 0.0.0.9086),
-which is NOT merged yet. Until it is, install it from that branch, for
-example \code{remotes::install_github("CetiAlphaFive/roadrunner", ref = "feat/meep-nuisances")}; once merged, the default branch of roadrunner will
-do. This paragraph is provisional until then. With the released roadrunner
+The upgraded \code{meep()} is on the main branch of roadrunner (version
+0.0.0.9089 or later); install it with
+\code{remotes::install_github("CetiAlphaFive/roadrunner")}. With the released roadrunner
 0.0.0.9085 everything from before works (the forest by direct loop, the six
 built-in names, the mlr3 engine) and the new names stop with an informative
 error.
@@ -248,7 +247,7 @@ names exactly those learners (so a set mixing a native and a non-native
 learner errors). With \code{na.action = "impute"} the non-native learners
 impute (median/mode) inside each fit and the native ones use the values as
 they are; if every learner is native the option has no effect and a
-warning names them. With roadrunner 0.0.0.9086, \code{frf}, \code{boosted_trees}
+warning names them. With roadrunner 0.0.0.9089, \code{frf}, \code{boosted_trees}
 and \code{tabpfn} are native and \code{bart} is not (so it is median-imputed under
 \code{"impute"}, and \code{c("frf", "bart")} errors under \code{"native"}); a roadrunner
 whose table reports \code{bart} as native passes the values through, with no

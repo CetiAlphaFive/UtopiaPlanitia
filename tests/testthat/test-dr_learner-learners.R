@@ -9,7 +9,7 @@ test_that("O1 new names on the old roadrunner: informative early error", {
   for (lr in list("bart", list(nuisance = "bart", effect = "ols"), "boosted_trees", "enet", "tabpfn")) {
     t <- system.time(m <- err_msg(drl(d, e = 0.5, learners = lr)))[3]
     nm <- if (is.list(lr)) "bart" else lr
-    expect_has(m, nm, "roadrunner", ver, "meep_learners", "0.0.0.9086")
+    expect_has(m, nm, "roadrunner", ver, "meep_learners", "0.0.0.9089")
     expect_false(grepl("'arg' should be one of", m, fixed = TRUE), info = m)
     expect_lt(t, 1)
   }

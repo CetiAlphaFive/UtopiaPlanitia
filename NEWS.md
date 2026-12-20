@@ -3,10 +3,11 @@
 ## `dr_learner()`: bart, boosted trees, TabPFN and stacks by name
 
 * **One-word learners.** On a roadrunner whose `meep()` exports
-  `meep_learners()` (version 0.0.0.9086 or later; pull request #3 of
-  CetiAlphaFive/roadrunner, not yet merged; until it is, install it with
-  `remotes::install_github("CetiAlphaFive/roadrunner", ref =
-  "feat/meep-nuisances")`; this wording is provisional), `learners = "bart"`,
+  `meep_learners()` (version 0.0.0.9089 or later, on the main branch of
+  CetiAlphaFive/roadrunner; install it with
+  `remotes::install_github("CetiAlphaFive/roadrunner")`; it was developed as
+  pull request #3 and first tested as a build labelled 0.0.0.9086 (the build that
+  became roadrunner 0.0.0.9089)), `learners = "bart"`,
   `"boosted_trees"`, `"tabpfn"`, `"frf"` or a stack such as
   `c("frf", "bart")` work on the default engine. A bare character vector is
   used for both stages; `list(nuisance = , effect = )` still chooses them
@@ -30,7 +31,7 @@
   those learners then impute (median/mode) inside each fit, the native ones
   use the values as they are, and one message says which is which. If every
   learner is native, `"impute"` has no effect and a warning names them. With
-  roadrunner 0.0.0.9086 (pull request #3) the native learners are `frf`,
+  roadrunner 0.0.0.9089 the native learners are `frf`,
   `boosted_trees` and `tabpfn`; so `bart` is median-imputed under `"impute"`,
   and a set mixing it with native learners, such as `c("frf", "bart")`, is an
   error under `"native"`. A later roadrunner whose bart takes missing values
@@ -119,8 +120,8 @@
   show the pipeline recovers the truth, not how accurate it is. A live TabPFN
   run (n = 150, 3 folds, CPU) took 23 s and passed (z = 0.40). The full
   `dr_learner` test files: in the last re-validation the new learners file
-  had 111 / 390 / 385 expectations on roadrunner 0.0.0.9085 / 0.0.0.9086 /
-  the local unpublished build, 0 failed on all three (the other `dr_` files,
+  had 111 / 390 / 385 expectations on roadrunner 0.0.0.9085 / 0.0.0.9086 (the build that
+  became roadrunner 0.0.0.9089) / the local unpublished build, 0 failed on all three (the other `dr_` files,
   892 expectations, 0 failed on each build). The learners file alone takes
   about 5 s on 0.0.0.9085 and about 100 s on the other two; 47 tests are
   skipped on 0.0.0.9085 because they need the new `meep()`.

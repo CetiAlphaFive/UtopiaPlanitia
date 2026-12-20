@@ -83,19 +83,19 @@ is cheaper. Moderator curves, variable importance, diagnostics and plots for
 ### Choosing learners
 
 The default is a roadrunner forest. With a roadrunner whose `meep()` exports
-`meep_learners()` (0.0.0.9086 or later; an unmerged pull request for now),
+`meep_learners()` (0.0.0.9089 or later),
 other learners are one word, and several words make a stack:
 
 | `learners =`      | targets          | NA / factors | weights                    | notes |
 |:------------------|:-----------------|:-------------|:---------------------------|:------|
 | `"frf"` (default) | both             | native       | yes                        | direct loop, any roadrunner |
-| `"bart"`          | both             | expanded / imputed (0.0.0.9086) | continuous targets only | roadrunner's own bart |
+| `"bart"`          | both             | expanded / imputed (0.0.0.9089) | continuous targets only | roadrunner's own bart |
 | `"boosted_trees"` | both             | native       | yes                        | |
 | `"enet"`          | binary only      | expanded / imputed | binary only          | pair with another learner |
 | `"tabpfn"`        | both             | native       | no                         | optional `tabpfn` package, Python, CPU limit 5000 rows, slow |
 | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | see `meep_learners()` | expanded / imputed | mostly | any supported roadrunner |
 
-(From `roadrunner::meep_learners()` of roadrunner 0.0.0.9086; the function is
+(From `roadrunner::meep_learners()` of roadrunner 0.0.0.9089; the function is
 the source of truth.)
 
 ```r
@@ -108,20 +108,18 @@ fit_stack <- dr_learner(Y, W, X, e = 0.5, learners = c("frf", "bart"))
 On the released roadrunner 0.0.0.9085 only `"frf"` and the six built-in
 names (and the mlr3 engine) are available, exactly as before; other names stop
 with a message that says which roadrunner is needed. The upgraded `meep()` is
-roadrunner pull request #3 (version 0.0.0.9086) and is not merged yet. Until
-it is, install it with
-`remotes::install_github("CetiAlphaFive/roadrunner", ref = "feat/meep-nuisances")`;
-this wording is provisional.
+on roadrunner's main branch (version 0.0.0.9089 or later); install it with
+`remotes::install_github("CetiAlphaFive/roadrunner")`.
 
 Things to know:
 
 * **Missing values.** Which learners take missing values natively is read
   from the installed roadrunner's `meep_learners()` table. With roadrunner
-  0.0.0.9086 (pull request #3) these are `frf`, `boosted_trees` and `tabpfn`.
+  0.0.0.9089 these are `frf`, `boosted_trees` and `tabpfn`.
   With the default `na.action = "native"`, a set that contains a learner that
   cannot (so `"bart"` there, and `c("frf", "bart")`) stops with an error
   naming it. `na.action = "impute"` opts in: those learners are
-  median/mode-imputed inside each fit (bart on 0.0.0.9086) and the native ones
+  median/mode-imputed inside each fit (bart on 0.0.0.9089) and the native ones
   use the values as they are. A later roadrunner whose bart takes missing
   values natively is picked up with no change in UtopiaPlanitia (verified
   against a local, unpublished roadrunner build: `"bart"` and `c("frf",

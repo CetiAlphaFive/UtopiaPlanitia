@@ -98,7 +98,7 @@
 
 .dr_rr_builtin <- c("ares", "krls", "ols", "logreg", "plda", "bgam")
 .dr_rr_by_name <- c("frf", "bart", "boosted_trees", "enet", "tabpfn")
-.dr_rr_new_version <- "0.0.0.9086"
+.dr_rr_new_version <- "0.0.0.9089"
 .dr_tabpfn_cpu_limit <- 5000L
 .dr_seed_limit <- 2147483647
 

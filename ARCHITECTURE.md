@@ -535,8 +535,8 @@ other names or adapters runs `roadrunner::meep()` (`meta$path = "meep"`);
 `"mlr3"` runs a direct fold loop over fresh deep clones of mlr3 learners.
 
 Two meep API paths coexist (`meta$meep_api`). **Feature detection**
-(`.dr_rr_new_meep()`): the upgraded `meep()` (roadrunner 0.0.0.9086, pull
-request #3, unmerged) is recognised by `meep_learners` among the exports and
+(`.dr_rr_new_meep()`): the upgraded `meep()` (roadrunner 0.0.0.9089 or later, on
+roadrunner's main branch) is recognised by `meep_learners` among the exports and
 `nuisances` among `meep()`'s formals, never by version number, and objects
 are looked up with `getExportedValue()` so nothing in the package refers to a
 name the old roadrunner lacks. On the new build, character learner sets use
@@ -563,10 +563,11 @@ Under `na.action = "native"` a set with any non-native learner errors before
 fitting, naming the non-native learners and listing the native ones; under
 `"impute"` the non-native learners impute inside each fit and one message
 says which learners are imputed and which are used as they are. With
-roadrunner 0.0.0.9086 bart is non-native; a roadrunner whose table reports it
+roadrunner 0.0.0.9089 bart is non-native; a roadrunner whose table reports it
 native is picked up unchanged (checked on a local unpublished build).
 
-Out-of-fold property of the meep path (measured on 0.0.0.9086 by changing the
+Out-of-fold property of the meep path (measured on build 0.0.0.9086, the build that became roadrunner
+0.0.0.9089, by changing the
 outcomes of one fold): a single learner and `ensemble = "average"` leave that
 fold's predictions unchanged (difference 0); a stack does not, because its
 non-negative weights are fitted on all rows' outcomes. The ATE and scores
@@ -577,7 +578,7 @@ were perturbed). One stage-1 row check: +10 on one outcome moved its own
 stacked prediction by 0.26, by 0 with `ensemble = "average"`. Failed learner
 fits give one `fold_failures` row each; the default path never reads
 `meep_learners()`. The roadrunner
-integration is provisional until roadrunner pull request #3 is merged.
+upgrade is merged (roadrunner main, 0.0.0.9089).
 
 ### Object contract (class `"dr_learner"`, `meta$schema = 1`)
 
