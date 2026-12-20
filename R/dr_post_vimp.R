@@ -24,7 +24,7 @@
 #' `B` minus the weighted mean of `l^F` over `A`; the standard error adds the
 #' two linearised (cluster-robust) variances of the means, as the two halves
 #' contain disjoint clusters. The test is one-sided, `H0: psi_j <= 0`, with
-#' `z = psi / se`, `p = 1 - pnorm(z)`, adjusted over the sets by `adjust`
+#' `z = psi / se`, `p` the upper normal tail of `z`, adjusted over the sets by `adjust`
 #' (Holm). The estimate is not truncated at zero (it can be negative). The
 #' relative columns divide by the weighted variance of the scores, treated as
 #' fixed (a documented approximation); the test is on the unnormalised
@@ -40,7 +40,10 @@
 #' weight leak documented there. The dependence through overlapping training
 #' sets is ignored, as in the sample-splitting estimator of the vimp package.
 #' With few folds each learner sees only a fraction of the data, which lowers
-#' power.
+#' power. Sample splitting uses half the folds for each of the two error
+#' estimates, so power is modest at around a thousand rows: a moderator with a
+#' real but moderate role can fail to reach significance, and non-significance
+#' is not evidence of no role.
 #'
 #' **Learner.** `learner = NULL` refits the fit's own effect learner (as chosen
 #' in `dr_learner(learners = )`, with its `engine.args`) on the main-stage
@@ -198,7 +201,7 @@ dr_vimp <- function(fit, moderators = NULL, groups = NULL, folds = 4L, learner =
   sw <- sum(w); mphi <- sum(w * phi) / sw
   var_phi <- sum(w * (phi - mphi)^2) / sw
   zst <- psi / se
-  p <- 1 - stats::pnorm(zst)
+  p <- stats::pnorm(zst, lower.tail = FALSE)
   zc <- stats::qnorm(1 - alpha / 2)
   tab <- data.frame(term = names(sets), estimate = unname(psi), se = unname(se),
                     estimate_rel = unname(psi) / var_phi, se_rel = unname(se) / var_phi,

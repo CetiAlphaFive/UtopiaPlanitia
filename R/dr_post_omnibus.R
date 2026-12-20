@@ -14,7 +14,7 @@
 #'
 #' * `slope`: weighted least squares of `phi` on `(1, s - mean_w(s))` in `te`
 #'   with the HC3 (or, with clusters, CR1) standard error of [dr_project()];
-#'   `t = b / se`, one-sided `p = 1 - pt(t, df)`.
+#'   `t = b / se`, one-sided `p = P(T > t)` from the upper tail of the t distribution.
 #' * `AUTOC`, `QINI`: with the rows sorted by `s` (descending, ties averaged
 #'   within the tied block as in [grf::rank_average_treatment_effect()]), the
 #'   weighted cumulative `C_i`, `S_i = sum_{j <= i} w_j phi_j` and
@@ -23,7 +23,7 @@
 #'   point estimates of [grf::rank_average_treatment_effect.fit()] with `R = 1`;
 #'   there is no `q` grid). Both are linear in the scores given the ranking,
 #'   which gives an analytic cluster-robust standard error conditional on the
-#'   ranking, `t = RATE / se`, `p = 1 - pnorm(t)`. Conditioning on the ranking
+#'   ranking, `t = RATE / se`, `p` the upper normal tail of `t`. Conditioning on the ranking
 #'   is legitimate because `s` is independent of the test fold's scores, which
 #'   is what the validity rules below guarantee.
 #'
@@ -31,9 +31,10 @@
 #' sorted id order `1..K`; for `k = 2..K` the effect learner is trained on the
 #' main-stage scores of the folds before `k` and predicts fold `k`; the three
 #' statistics are computed on fold `k`, and the per-fold `t` values are
-#' combined as `T = sum_k t_k / sqrt(K - 1)`, `p = 1 - pnorm(T)`. The reported
-#' `estimate` is the fold-size-weighted mean of the per-fold estimates (`se` is
-#' `NA`). It costs `K - 1` effect-learner fits, needs `K >= 3`, an effect
+#' combined as `T = sum_k t_k / sqrt(K - 1)`, `p` the upper normal tail of `T`. The reported
+#' `estimate` is the fold-size-weighted mean of the per-fold estimates (the `se`
+#' column of `$table` is `NA` in this method: the statistic is the combined
+#' fold `t`, not an estimate over its standard error). It costs `K - 1` effect-learner fits, needs `K >= 3`, an effect
 #' learner (the fit's own, refitted from `fit$spec`, or the function
 #' `learner(V_train, y_train, w_train, V_test)`), and does not use `fit$tau`,
 #' so it is valid for `second_stage = "nested"` and `"crossfit"` fits alike.
@@ -64,7 +65,8 @@
 #' @param learner `NULL` (the fit's effect learner) or a function
 #'   `function(V_train, y_train, w_train, V_test)` returning predictions
 #'   (sequential only).
-#' @param alpha Reserved for intervals; the tests are one-sided p-values.
+#' @param alpha Checked (it must be a number in (0, 1)) but not used by the
+#'   tests, which are one-sided p-values.
 #' @param min_test_n Warn when a test fold is smaller.
 #'
 #' @return An object of class `"dr_omnibus"`, a list with `table`
@@ -172,7 +174,7 @@ dr_omnibus <- function(fit, method = c("sequential", "oof"), learner = NULL,
         p <- NA_real_; stat <- NA_real_
         reason <- paste(unique(d$reason[d$degenerate]), collapse = "; ")
       } else {
-        stat <- sum(d$t) / sqrt(nrow(d)); p <- 1 - stats::pnorm(stat); reason <- NA_character_
+        stat <- sum(d$t) / sqrt(nrow(d)); p <- stats::pnorm(stat, lower.tail = FALSE); reason <- NA_character_
       }
       est <- if (all(is.finite(d$estimate))) sum(d$n * d$estimate) / sum(d$n) else NA_real_
       tab[[tt]] <- data.frame(test = tt, method = method, estimate = est, se = NA_real_, stat = stat,
@@ -215,14 +217,14 @@ dr_omnibus <- function(fit, method = c("sequential", "oof"), learner = NULL,
   slope <- tryCatch({
     reg <- .dr_wls_robust(cbind(1, sc), phi, w, codes)
     b <- reg$coef[2L]; se <- sqrt(reg$vcov[2L, 2L]); t <- b / se
-    fin(unname(b), se, unname(t), 1 - stats::pt(t, reg$ddf))
+    fin(unname(b), se, unname(t), stats::pt(t, reg$ddf, lower.tail = FALSE))
   }, error = function(e) bad(conditionMessage(e)))
   rate <- function(target) {
     r <- tryCatch(dr_cpp_rate(phi, s, if (is.null(fit$weights)) NULL else w, codes, target),
                   error = function(e) NULL)
     if (is.null(r)) return(bad("RATE could not be computed"))
     t <- r$estimate / r$se
-    fin(r$estimate, r$se, t, 1 - stats::pnorm(t))
+    fin(r$estimate, r$se, t, stats::pnorm(t, lower.tail = FALSE))
   }
   list(slope = slope, AUTOC = rate(0L), QINI = rate(1L))
 }

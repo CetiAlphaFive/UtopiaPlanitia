@@ -80,7 +80,7 @@ scores.) With squared losses \code{l}, \code{psi_j} is the weighted mean of \cod
 \code{B} minus the weighted mean of \code{l^F} over \code{A}; the standard error adds the
 two linearised (cluster-robust) variances of the means, as the two halves
 contain disjoint clusters. The test is one-sided, \code{H0: psi_j <= 0}, with
-\code{z = psi / se}, \code{p = 1 - pnorm(z)}, adjusted over the sets by \code{adjust}
+\code{z = psi / se}, \code{p} the upper normal tail of \code{z}, adjusted over the sets by \code{adjust}
 (Holm). The estimate is not truncated at zero (it can be negative). The
 relative columns divide by the weighted variance of the scores, treated as
 fixed (a documented approximation); the test is on the unnormalised
@@ -96,7 +96,10 @@ the fit; they carry the second-order cross-fitting caveats of
 weight leak documented there. The dependence through overlapping training
 sets is ignored, as in the sample-splitting estimator of the vimp package.
 With few folds each learner sees only a fraction of the data, which lowers
-power.
+power. Sample splitting uses half the folds for each of the two error
+estimates, so power is modest at around a thousand rows: a moderator with a
+real but moderate role can fail to reach significance, and non-significance
+is not evidence of no role.
 
 \strong{Learner.} \code{learner = NULL} refits the fit's own effect learner (as chosen
 in \code{dr_learner(learners = )}, with its \code{engine.args}) on the main-stage

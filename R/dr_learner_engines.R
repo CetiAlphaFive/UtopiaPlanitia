@@ -896,7 +896,12 @@
 }
 
 .dr_check_pred <- function(p, n, what) {
-  if (!is.numeric(p) || length(p) != n || any(!is.finite(p))) {
+  if (!is.numeric(p) || length(p) != n) {
+    stop(sprintf("%s: predictions must be a finite numeric vector of length %d; received %s of length %d.",
+                 what, n, if (is.numeric(p)) "a numeric vector" else paste0("an object of class ", class(p)[1L]),
+                 length(p)), call. = FALSE)
+  }
+  if (any(!is.finite(p))) {
     stop(sprintf("%s: predictions must be finite numeric of length %d (got %d non-finite).",
                  what, n, sum(!is.finite(p))), call. = FALSE)
   }

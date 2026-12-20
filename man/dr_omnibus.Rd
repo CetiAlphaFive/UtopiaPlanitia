@@ -24,7 +24,8 @@ dr_omnibus(
 \verb{function(V_train, y_train, w_train, V_test)} returning predictions
 (sequential only).}
 
-\item{alpha}{Reserved for intervals; the tests are one-sided p-values.}
+\item{alpha}{Checked (it must be a number in (0, 1)) but not used by the
+tests, which are one-sided p-values.}
 
 \item{min_test_n}{Warn when a test fold is smaller.}
 
@@ -54,7 +55,7 @@ For a test fold \code{te} with held-out predictions \code{s_i} and scores \code{
 \itemize{
 \item \code{slope}: weighted least squares of \code{phi} on \verb{(1, s - mean_w(s))} in \code{te}
 with the HC3 (or, with clusters, CR1) standard error of \code{\link[=dr_project]{dr_project()}};
-\code{t = b / se}, one-sided \code{p = 1 - pt(t, df)}.
+\code{t = b / se}, one-sided \code{p = P(T > t)} from the upper tail of the t distribution.
 \item \code{AUTOC}, \code{QINI}: with the rows sorted by \code{s} (descending, ties averaged
 within the tied block as in \code{\link[grf:rank_average_treatment_effect]{grf::rank_average_treatment_effect()}}), the
 weighted cumulative \code{C_i}, \verb{S_i = sum_\{j <= i\} w_j phi_j} and
@@ -63,7 +64,7 @@ weighted cumulative \code{C_i}, \verb{S_i = sum_\{j <= i\} w_j phi_j} and
 point estimates of \code{\link[grf:rank_average_treatment_effect.fit]{grf::rank_average_treatment_effect.fit()}} with \code{R = 1};
 there is no \code{q} grid). Both are linear in the scores given the ranking,
 which gives an analytic cluster-robust standard error conditional on the
-ranking, \code{t = RATE / se}, \code{p = 1 - pnorm(t)}. Conditioning on the ranking
+ranking, \code{t = RATE / se}, \code{p} the upper normal tail of \code{t}. Conditioning on the ranking
 is legitimate because \code{s} is independent of the test fold's scores, which
 is what the validity rules below guarantee.
 }
@@ -72,9 +73,10 @@ is what the validity rules below guarantee.
 sorted id order \verb{1..K}; for \verb{k = 2..K} the effect learner is trained on the
 main-stage scores of the folds before \code{k} and predicts fold \code{k}; the three
 statistics are computed on fold \code{k}, and the per-fold \code{t} values are
-combined as \verb{T = sum_k t_k / sqrt(K - 1)}, \code{p = 1 - pnorm(T)}. The reported
-\code{estimate} is the fold-size-weighted mean of the per-fold estimates (\code{se} is
-\code{NA}). It costs \code{K - 1} effect-learner fits, needs \code{K >= 3}, an effect
+combined as \verb{T = sum_k t_k / sqrt(K - 1)}, \code{p} the upper normal tail of \code{T}. The reported
+\code{estimate} is the fold-size-weighted mean of the per-fold estimates (the \code{se}
+column of \verb{$table} is \code{NA} in this method: the statistic is the combined
+fold \code{t}, not an estimate over its standard error). It costs \code{K - 1} effect-learner fits, needs \code{K >= 3}, an effect
 learner (the fit's own, refitted from \code{fit$spec}, or the function
 \code{learner(V_train, y_train, w_train, V_test)}), and does not use \code{fit$tau},
 so it is valid for \code{second_stage = "nested"} and \code{"crossfit"} fits alike.
