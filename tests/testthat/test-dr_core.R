@@ -151,14 +151,24 @@ test_that("A12 scale: 1e6 rows complete", {
 test_that("A13 helpers identical across OMP thread counts and in-process", {
   skip_on_cran()
   skip_if_not_installed("callr")
-  job <- function() {
+  # The subprocess must run the code under test: when the package is dev-loaded (devtools::test /
+  # load_all) the child loads the same source tree; otherwise it uses the installed package that this
+  # session itself loaded. If the dev case cannot be handled, skip rather than test another build.
+  src <- NULL
+  if (isNamespaceLoaded("pkgload") && pkgload::is_dev_package("UtopiaPlanitia")) {
+    src <- normalizePath(find.package("UtopiaPlanitia"), mustWork = FALSE)
+    if (!file.exists(file.path(src, "DESCRIPTION")) || !file.exists(file.path(src, "src")))
+      skip("dev-loaded package: cannot locate the source tree for the subprocess")
+  }
+  job <- function(src) {
+    if (!is.null(src)) pkgload::load_all(src, quiet = TRUE, export_all = FALSE)
     set.seed(5); n <- 20000
     phi <- rnorm(n); w <- runif(n, .5, 2); cl <- sample.int(300, n, TRUE)
     list(f = UtopiaPlanitia::dr_folds(n, 5, cl, seed = 3), a = UtopiaPlanitia::dr_ate(phi, w, cl),
          p = UtopiaPlanitia::dr_pseudo(phi, rbinom(n, 1, .5), 0.4, phi / 2, phi / 3))
   }
-  run <- function(th) callr::r(job, env = c(callr::rcmd_safe_env(), OMP_NUM_THREADS = th))
+  run <- function(th) callr::r(job, args = list(src = src), env = c(callr::rcmd_safe_env(), OMP_NUM_THREADS = th))
   r1 <- run("1"); r4 <- run("4")
   expect_identical(r1, r4)
-  expect_identical(r1, job())
+  expect_identical(r1, job(NULL))
 })
