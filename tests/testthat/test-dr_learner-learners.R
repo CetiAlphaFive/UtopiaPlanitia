@@ -526,6 +526,57 @@ test_that("E-misc: duplicates, threads NULL, enet effect with second_stage none"
   expect_false(is.na(err_msg(drl(d, e = 0.5, folds = f, second_stage = "crossfit", learners = list(nuisance = "frf", effect = "enet"), engine.args = list(frf = list(num.trees = 30))))))
 })
 
+
+# ===================== Amendment 2: R-A failed fits reported in full; R-B no capability lookup on default path =====================
+test_that("R-A failed learner fits are reported one row per fit", {
+  skip_if_no_new_roadrunner()
+  d <- genA(11, 150); f <- dr_folds(150, 3L, NULL, 7)
+  ea <- list(frf = list(num.trees = 30), bart = list(n.trees = -5))
+  w <- character()
+  fit <- withCallingHandlers(drl(d, e = 0.5, folds = f, learners = c("frf", "bart"), engine.args = ea),
+    warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+  ff <- fit$nuisance$fold_failures
+  expect_s3_class(ff, "data.frame")
+  expect_true(all(c("nuisance", "fold", "learner", "reason") %in% names(ff)))
+  expect_equal(nrow(ff), 3L * 2L)          # folds x arm nuisances
+  expect_true(all(ff$learner == "bart"))
+  expect_true(all(is.finite(fit$nuisance$mu0)) && all(is.finite(fit$nuisance$mu1)))
+  expect_true(is.finite(fit$ate$estimate))
+  rec("R-A", nrow_ff = nrow(ff), n_warn = length(w), w1 = nchar(w[1]))
+  message("R-A warnings: ", paste(w, collapse = " || "))
+  nm <- sort(unique(ff$nuisance)); expect_true(any(grepl("6", w, fixed = TRUE)), info = paste(w, collapse = " | "))
+  expect_true(any(grepl("bart", w, fixed = TRUE)))
+  expect_true(any(grepl("every", w, ignore.case = TRUE)), info = paste(w, collapse = " | "))
+  for (n in nm) expect_true(any(grepl(n, w, fixed = TRUE)), info = n)
+  # only learner fails: error with roadrunner's message
+  m <- err_msg(drl(d, e = 0.5, folds = f, learners = "bart", engine.args = list(bart = list(n.trees = -5))))
+  expect_false(is.na(m)); message("R-A sole-learner error: ", m)
+  # no failure: no warnings, zero-row or NULL fold_failures
+  w2 <- character()
+  ok <- withCallingHandlers(drl(d, e = 0.5, folds = f, learners = c("frf", "bart"), engine.args = list(frf = list(num.trees = 30), bart = list(n.trees = 30))),
+    warning = function(c) { w2 <<- c(w2, conditionMessage(c)); invokeRestart("muffleWarning") })
+  expect_length(w2, 0L)
+  expect_true(is.null(ok$nuisance$fold_failures) || NROW(ok$nuisance$fold_failures) == 0L)
+})
+test_that("R-B default path never calls meep_learners(); by-name call does", {
+  skip_if_no_new_roadrunner()
+  d <- genA(11, 150); f <- dr_folds(150, 3L, NULL, 7); set.seed(2); w <- runif(150, .5, 2)
+  cnt <- new.env(); cnt$n <- 0L
+  ns <- asNamespace("roadrunner")
+  suppressMessages(trace("meep_learners", tracer = substitute(assign("n", get("n", envir = E) + 1L, envir = E), list(E = cnt)),
+                         print = FALSE, where = ns))
+  on.exit(suppressMessages(untrace("meep_learners", where = ns)), add = TRUE)
+  ea <- list(frf = list(num.trees = 30), boosted_trees = list(iterations = 30))
+  drl(d, e = 0.5, folds = f, learners = NULL, engine.args = ea)
+  drl(d, folds = f, learners = NULL, engine.args = ea, weights = w)
+  drl(d, e = 0.5, folds = f, engine.args = ea, weights = w)
+  n_default <- cnt$n
+  drl(d, e = 0.5, folds = f, learners = "boosted_trees", engine.args = ea)
+  n_named <- cnt$n
+  rec("R-B", calls_default = n_default, calls_after_named = n_named)
+  expect_identical(n_default, 0L); expect_gt(n_named, 0L)
+})
+
 # ===================== T5: nothing started Python =====================
 test_that("T5 no Python session started by this file", {
   skip_if_not_installed("reticulate")
