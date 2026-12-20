@@ -63,14 +63,15 @@
 #' |:--------------------------|:-------------------------------------------------------|
 #' | `NULL`, `"frf"`           | any supported roadrunner (direct loop)                 |
 #' | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | any supported roadrunner |
-#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9089+)    |
+#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9089+; missing values native from 0.0.0.9091) |
 #' | `"boosted_trees"`         | upgraded `meep()`                                      |
 #' | `"enet"`                  | upgraded `meep()`; binary targets only                 |
 #' | `"tabpfn"`                | upgraded `meep()`, the tabpfn package and Python       |
 #' | `c("frf", "bart")`, any combination with `"frf"` | upgraded `meep()`        |
 #'
 #' The upgraded `meep()` is on the main branch of roadrunner (version
-#' 0.0.0.9089 or later); install it with
+#' 0.0.0.9089 or later; from 0.0.0.9093 TabPFN's GPU memory is released after
+#' each fit); install it with
 #' `remotes::install_github("CetiAlphaFive/roadrunner")`. With the released roadrunner
 #' 0.0.0.9085 everything from before works (the forest by direct loop, the six
 #' built-in names, the mlr3 engine) and the new names stop with an informative
@@ -129,11 +130,14 @@
 #' learner errors). With `na.action = "impute"` the non-native learners
 #' impute (median/mode) inside each fit and the native ones use the values as
 #' they are; if every learner is native the option has no effect and a
-#' warning names them. With roadrunner 0.0.0.9089, `frf`, `boosted_trees`
-#' and `tabpfn` are native and `bart` is not (so it is median-imputed under
-#' `"impute"`, and `c("frf", "bart")` errors under `"native"`); a roadrunner
-#' whose table reports `bart` as native passes the values through, with no
-#' change to this package. Factors are expanded inside the fit for learners
+#' warning names them. With roadrunner 0.0.0.9091 or later (this text is current as of 0.0.0.9093),
+#' `frf`, `boosted_trees`, `tabpfn` and `bart` are native: `bart` inside
+#' `meep()` takes missing values as they are, and imputation happens only on
+#' request or in the two fallback cases roadrunner documents (so
+#' `c("frf", "bart")` does not error under `"native"`). On roadrunner 0.0.0.9089,
+#' `bart` was not native (it was median-imputed under `"impute"`, and
+#' `c("frf", "bart")` errored under `"native"`). The capability table is read at
+#' run time, so this package needs no change. Factors are expanded inside the fit for learners
 #' that do not take them (see `encoding` in [roadrunner::meep()], settable
 #' through `engine.args$meep`). At `predict()`, rows with missing effect
 #' covariates get `NA` from learners that cannot take them (with
