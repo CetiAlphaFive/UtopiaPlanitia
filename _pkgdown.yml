@@ -73,3 +73,15 @@ reference:
       - dr_pseudo
       - dr_ate
       - dr_learner-methods
+
+  - title: DR-Learner after the fit
+    desc: Moderator curves, projection tests, variable importance, omnibus heterogeneity tests and diagnostics for a dr_learner() fit.
+    contents:
+      - dr_curve
+      - dr_project
+      - dr_vimp
+      - dr_omnibus
+      - dr_diagnose
+      - plot.dr_curve
+      - plot.dr_vimp
+      - plot.dr_diagnose

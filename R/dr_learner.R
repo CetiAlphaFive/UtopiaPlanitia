@@ -63,14 +63,15 @@
 #' |:--------------------------|:-------------------------------------------------------|
 #' | `NULL`, `"frf"`           | any supported roadrunner (direct loop)                 |
 #' | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | any supported roadrunner |
-#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9089+)    |
+#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9089+; missing values native from 0.0.0.9091) |
 #' | `"boosted_trees"`         | upgraded `meep()`                                      |
 #' | `"enet"`                  | upgraded `meep()`; binary targets only                 |
 #' | `"tabpfn"`                | upgraded `meep()`, the tabpfn package and Python       |
 #' | `c("frf", "bart")`, any combination with `"frf"` | upgraded `meep()`        |
 #'
 #' The upgraded `meep()` is on the main branch of roadrunner (version
-#' 0.0.0.9089 or later); install it with
+#' 0.0.0.9089 or later; from 0.0.0.9093 TabPFN's GPU memory is released after
+#' each fit); install it with
 #' `remotes::install_github("CetiAlphaFive/roadrunner")`. With the released roadrunner
 #' 0.0.0.9085 everything from before works (the forest by direct loop, the six
 #' built-in names, the mlr3 engine) and the new names stop with an informative
@@ -129,11 +130,14 @@
 #' learner errors). With `na.action = "impute"` the non-native learners
 #' impute (median/mode) inside each fit and the native ones use the values as
 #' they are; if every learner is native the option has no effect and a
-#' warning names them. With roadrunner 0.0.0.9089, `frf`, `boosted_trees`
-#' and `tabpfn` are native and `bart` is not (so it is median-imputed under
-#' `"impute"`, and `c("frf", "bart")` errors under `"native"`); a roadrunner
-#' whose table reports `bart` as native passes the values through, with no
-#' change to this package. Factors are expanded inside the fit for learners
+#' warning names them. With roadrunner 0.0.0.9091 or later (this text is current as of 0.0.0.9093),
+#' `frf`, `boosted_trees`, `tabpfn` and `bart` are native: `bart` inside
+#' `meep()` takes missing values as they are, and imputation happens only on
+#' request or in the two fallback cases roadrunner documents (so
+#' `c("frf", "bart")` does not error under `"native"`). On roadrunner 0.0.0.9089,
+#' `bart` was not native (it was median-imputed under `"impute"`, and
+#' `c("frf", "bart")` errored under `"native"`). The capability table is read at
+#' run time, so this package needs no change. Factors are expanded inside the fit for learners
 #' that do not take them (see `encoding` in [roadrunner::meep()], settable
 #' through `engine.args$meep`). At `predict()`, rows with missing effect
 #' covariates get `NA` from learners that cannot take them (with
@@ -243,10 +247,14 @@
 #'   `meta`, `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`,
 #'   `x.names`, `nuisance` (out-of-fold `mu0`, `mu1`, `e` used in the score,
 #'   `e.raw`, `e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`
-#'   (stack weights on the meep path, else `NULL`)), `scores`, `ate`,
+#'   (stack weights on the meep path, else `NULL`), `learner_oof` (on the
+#'   meep path a list of the per-learner out-of-fold prediction matrices
+#'   `mu0`, `mu1` and `treatment`, else `NULL`) and `learner_cv` (meep's
+#'   per-learner cross-validated loss table, else `NULL`)), `scores`, `ate`,
 #'   `ate_sample` (when weights were given), `tau` (out-of-fold CATE),
-#'   `effect_model`, `timing` and `warnings`. Use [dr_scores()] to get the
-#'   scores.
+#'   `effect_model`, `timing`, `warnings` and `spec` (the settings needed to
+#'   rebuild the effect learner, used by [dr_vimp()] and [dr_omnibus()]). Use
+#'   [dr_scores()] to get the scores.
 #'
 #' @references
 #' Kennedy, E. H. (2023). Towards optimal doubly robust estimation of
@@ -466,12 +474,19 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
     nuisance = list(mu0 = s1$mu0, mu1 = s1$mu1, e = e_used, e.raw = e_raw,
                     e.known = e_known, n_clipped = n_clipped,
                     fold_failures = s1$fold_failures,
-                    ensemble_weights = s1$ensemble_weights),
+                    ensemble_weights = s1$ensemble_weights,
+                    learner_oof = if (is.null(s1$oof_matrix)) NULL else
+                      list(mu0 = s1$oof_matrix$mu0, mu1 = s1$oof_matrix$mu1,
+                           treatment = s1$oof_matrix$treatment),
+                    learner_cv = s1$learner_cv),
     scores = phi, ate = ate, ate_sample = ate_sample, tau = tau,
     effect_model = effect_model,
     timing = c(nuisance = t_nuis, effect = t_eff,
                total = proc.time()[["elapsed"]] - t_start),
-    warnings = warns
+    warnings = warns,
+    spec = list(engine = engine, learners = learners, engine.args = engine.args,
+                na.action = na.action, threads = threads, seed = seed,
+                pscore.bounds = pscore.bounds, schema = 1L)
   ), class = "dr_learner")
 }
 

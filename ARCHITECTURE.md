@@ -4,6 +4,7 @@
 > Updated by scriber for run `2026-07-07-loco-s3-methods` on 2026-07-07.
 > Updated by scriber for run `2026-07-08-kfold-loco` on 2026-07-08.
 > Updated by scriber for run `REQ-20261219-drlearner-core` on 2026-12-19 (adds the DR-learner module; see the section "DR-Learner Module" below).
+> Updated by scriber for run `REQ-20261220-drlearner-frills` on 2026-12-20 (adds the post-estimation layer, three fit fields, version 0.6.0; roadrunner text current as of 0.0.0.9093).
 
 ## Overview
 
@@ -536,7 +537,7 @@ other names or adapters runs `roadrunner::meep()` (`meta$path = "meep"`);
 
 Two meep API paths coexist (`meta$meep_api`). **Feature detection**
 (`.dr_rr_new_meep()`): the upgraded `meep()` (roadrunner 0.0.0.9089 or later, on
-roadrunner's main branch) is recognised by `meep_learners` among the exports and
+roadrunner's main branch; learners by name need that version) is recognised by `meep_learners` among the exports and
 `nuisances` among `meep()`'s formals, never by version number, and objects
 are looked up with `getExportedValue()` so nothing in the package refers to a
 name the old roadrunner lacks. On the new build, character learner sets use
@@ -562,9 +563,13 @@ roadrunner's `meep_learners()` table (`na_native`), never from learner names.
 Under `na.action = "native"` a set with any non-native learner errors before
 fitting, naming the non-native learners and listing the native ones; under
 `"impute"` the non-native learners impute inside each fit and one message
-says which learners are imputed and which are used as they are. With
-roadrunner 0.0.0.9089 bart is non-native; a roadrunner whose table reports it
-native is picked up unchanged (checked on a local unpublished build).
+says which learners are imputed and which are used as they are. As of
+roadrunner 0.0.0.9091 and later (this text is current as of 0.0.0.9093), `bart`
+inside `meep()` takes missing values natively (median imputation only on
+request or in the two fallback cases roadrunner documents), so `c("frf", "bart")`
+is accepted under `"native"`; on 0.0.0.9089 bart was non-native. The table is
+read at run time, so no code changed. From roadrunner 0.0.0.9093 TabPFN's GPU
+memory is released after each fit.
 
 Out-of-fold property of the meep path (measured on build 0.0.0.9086, the build that became roadrunner
 0.0.0.9089, by changing the
@@ -578,7 +583,7 @@ were perturbed). One stage-1 row check: +10 on one outcome moved its own
 stacked prediction by 0.26, by 0 with `ensemble = "average"`. Failed learner
 fits give one `fold_failures` row each; the default path never reads
 `meep_learners()`. The roadrunner
-upgrade is merged (roadrunner main, 0.0.0.9089).
+upgrade is merged (roadrunner main, 0.0.0.9089; current roadrunner 0.0.0.9093).
 
 ### Object contract (class `"dr_learner"`, `meta$schema = 1`)
 
@@ -587,11 +592,92 @@ second_stage, seed, na.action, pscore.bounds, propensity `"known"` or
 `"estimated"`, outcome_family, learners, roadrunner and mlr3 versions,
 meep_api, threads), `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`, `x.names`,
 `nuisance` (out-of-fold `mu0`, `mu1`, `e` used in the score, `e.raw`,
-`e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`), `scores`, `ate`, `ate_sample` (when
+`e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`; since 0.6.0 also
+`learner_oof` and `learner_cv`, see below), `scores`, `ate`, `ate_sample` (when
 weights were given), `tau` (out-of-fold CATE), `effect_model` (kind, fitted
-model, covariate template), `timing` and `warnings`. Later work (moderator
-curves, variable importance, diagnostics, plots) is meant to read these
+model, covariate template), `timing` and `warnings`. Version 0.6.0 adds three
+fields and changes no existing one (the builder compared 15 configurations
+field by field against 0.5.0, apart from `timing` and `meta$package_version`):
+`spec` (last in the list: `engine`, `learners` as given, `engine.args`,
+`na.action`, `threads`, `seed`, `pscore.bounds`, `schema = 1L`; lets the effect
+learner be rebuilt), `nuisance$learner_oof` (`mu0`, `mu1`, `treatment` matrices
+of per-learner out-of-fold predictions; `NULL` on the direct `frf` and mlr3
+paths) and `nuisance$learner_cv` (data frame `nuisance`, `learner`, `loss`,
+`metric`; `NULL` if absent). The post-estimation functions read these
 elements without changing them; new elements should be added, not renamed.
+Fits made before 0.6.0 lack `spec`.
+
+### Post-estimation layer (0.6.0)
+
+Five exported functions that take a `dr_learner` fit only: `dr_curve()`,
+`dr_project()`, `dr_vimp()`, `dr_omnibus()`, `dr_diagnose()` (with print
+methods, and plot methods for curves, importance and diagnostics). Inference
+rests on `fit$scores` (the doubly robust scores `phi`), weighted by
+`fit$weights` and clustered by `fit$clusters`; where an effect model is
+evaluated the data are split first. Names `gates`/`plot_gates` are not used
+(the owner's separate branch).
+
+```mermaid
+%%{init: {'theme': 'neutral'}}%%
+graph TD
+    FIT["dr_learner fit"] --> SC["scores, weights, clusters, V"]
+    FIT --> SP["spec, effect_model, tau"]
+    FIT --> NU["nuisance: mu0 mu1 e, learner_oof, learner_cv"]
+    SC --> CUR["dr_curve()"]
+    SC --> PRJ["dr_project()"]
+    SC --> VIM["dr_vimp()"]
+    SC --> OMN["dr_omnibus()"]
+    SP --> VIM
+    SP --> OMN
+    NU --> DGN["dr_diagnose()"]
+    SC --> DGN
+    SP --> DGN
+    CUR --> GM["dr_cpp_group_means"]
+    CUR --> LP["dr_cpp_locpoly"]
+    CUR --> LCV["dr_cpp_loclin_cv"]
+    OMN --> RT["dr_cpp_rate"]
+    VIM --> EE[".dr_effect_engine / .dr_learner_runner"]
+    OMN --> EE
+    PRJ --> WLS["robust WLS (HC3 / CR1)"]
+    VIM --> WLS
+    OMN --> WLS
+    CUR --> PC["plot.dr_curve"]
+    VIM --> PV["plot.dr_vimp"]
+    DGN --> PD["plot.dr_diagnose"]
+
+    style CUR fill:#1e90ff,stroke:#1565c0,color:#fff
+    style PRJ fill:#1e90ff,stroke:#1565c0,color:#fff
+    style VIM fill:#1e90ff,stroke:#1565c0,color:#fff
+    style OMN fill:#1e90ff,stroke:#1565c0,color:#fff
+    style DGN fill:#1e90ff,stroke:#1565c0,color:#fff
+    style GM fill:#1e90ff,stroke:#1565c0,color:#fff
+    style LP fill:#1e90ff,stroke:#1565c0,color:#fff
+    style LCV fill:#1e90ff,stroke:#1565c0,color:#fff
+    style RT fill:#1e90ff,stroke:#1565c0,color:#fff
+    style EE fill:#1e90ff,stroke:#1565c0,color:#fff
+    style WLS fill:#1e90ff,stroke:#1565c0,color:#fff
+```
+
+| File | Purpose | Reads from the fit | Changed in 0.6.0 |
+| --- | --- | --- | --- |
+| `R/dr_post_curve.R` | `dr_curve()`: by-level weighted means for discrete moderators; local quadratic smooth with robust bias-corrected intervals at a cross-validated bandwidth (floor of 4 distinct values per window) for continuous ones; optional sup-t band | `scores`, `weights`, `clusters`, `V` | new |
+| `R/dr_post_project.R` | `dr_project()`: weighted regression of the scores on moderators, one at a time (screen with `p.adjust`), named, or joint; HC3, or CR1 with `t(G - 1)` when clustered | same | new |
+| `R/dr_post_vimp.R` | `dr_vimp()`: sample-splitting importance, `MSE(reduced) - MSE(full)` of the score regression, with the fit's effect learner refitted (or a `learner` hook); own cluster-aware folds | `scores`, `weights`, `clusters`, `V`, `spec` | new |
+| `R/dr_post_omnibus.R` | `dr_omnibus()`: slope, AUTOC and QINI; sequential (prefix-trained effect models, held-out folds combined) or out-of-fold (`tau`, headline `2 * median p`) | `scores`, `V`, `spec`, `folds`, `tau`, `meta$second_stage` | new |
+| `R/dr_post_diagnose.R` | `dr_diagnose()`: out-of-fold error by arm, propensity, overlap, score tails, effect model versus constant, learner table, failures | `Y`, `W`, `nuisance`, `scores`, `tau` | new |
+| `R/dr_post_plots.R` | `plot` methods (ggplot2 in `Suggests`) | the returned objects | new |
+| `R/dr_post_utils.R` | Robust WLS, `.dr_effect_engine(fit, V)` (rebuilds only the effect-stage closures from `spec`), `.dr_learner_runner()`, fold helpers | `spec` | new |
+| `src/dr_core.cpp` | adds `dr_cpp_group_means`, `dr_cpp_locpoly`, `dr_cpp_loclin_cv`, `dr_cpp_rate` (`rng = false`; the RATE point estimate equals `grf::rank_average_treatment_effect.fit`, with an analytic cluster-robust SE) | arguments only | modified |
+| `R/dr_learner.R`, `R/dr_learner_engines.R` | store `spec`, `learner_oof`, `learner_cv`; the stage-1 helper returns the per-learner matrices as extras | | modified (additive) |
+
+Data flow: scores, weights and clusters go to the compiled group-mean and
+local-polynomial routines (curves) or to robust WLS (projections); for
+importance and the sequential omnibus the scores are split by fold, the effect
+learner is rebuilt from `spec`, fitted on training folds and evaluated on
+held-out folds, and the held-out pieces are combined; the out-of-fold omnibus
+and the diagnostics read the stored `tau` and nuisance predictions. A fit
+without `spec` (made before 0.6.0, or `second_stage = "none"`) cannot refit,
+so importance and the sequential omnibus stop and ask for a refit or a `learner`.
 
 ### Data Flow
 
