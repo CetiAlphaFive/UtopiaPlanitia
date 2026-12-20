@@ -44,17 +44,16 @@ of \code{X}, or a data.frame/matrix with \code{n} rows.}
 \item{e}{Known propensity score: a scalar or a length-\code{n} vector strictly
 inside \verb{(0, 1)}, or \code{NULL} to estimate it.}
 
-\item{weights}{\code{NULL} or non-negative sample weights. The outcome models
-(both arms), the effect models and the average effect and its standard
-error always use the weights. The propensity model is fit WITHOUT the
-weights on the default forest path and with the mlr3 engine (an mlr3
-propensity learner must still declare support for observation weights
-when weights are given), but WITH the weights on the roadrunner meep path
-(any other roadrunner learner), which passes them to every model. This
-only matters when the propensity is estimated; it is irrelevant when \code{e}
-is supplied. Agreement with tidyhte under weights has been checked only
-with a known propensity. The paths will be made consistent in the next
-version.}
+\item{weights}{\code{NULL} or non-negative sample weights. They are used by
+every model: the outcome models (both arms), the propensity model when
+\code{e} is estimated, the effect model, and the average effect and its
+standard error, on every path (forest loop, meep, mlr3). An mlr3
+propensity learner must therefore declare support for observation
+weights when weights are given and \code{e} is estimated; on the meep path,
+learners that cannot take weights for a fit that would be weighted (for
+example \code{"tabpfn"} always, \code{"bart"} for the binary propensity) are
+rejected before fitting. Agreement with tidyhte under weights has been
+checked only with a known propensity.}
 
 \item{clusters}{\code{NULL} or a vector (length \code{n}) of cluster labels; whole
 clusters share a fold and enter the standard error as one unit.}
@@ -67,26 +66,36 @@ Details.}
 
 \item{engine}{\code{"roadrunner"} (default) or \code{"mlr3"}.}
 
-\item{learners}{Engine specific; see the engine sections.}
+\item{learners}{Engine specific; see the engine sections. Roadrunner
+engine: \code{NULL} (forest), a character vector of learner names used for
+both stages (\code{"bart"}, \code{"boosted_trees"}, \code{"tabpfn"}, \code{c("frf", "bart")}
+...), or \code{list(nuisance = , effect = )}. mlr3 engine: a list of
+learners.}
 
 \item{pscore.bounds}{Length-2 numeric \code{c(lower, upper)} clipping the
 \emph{estimated} propensity (known \code{e} is never altered); \code{NULL} for none.}
 
 \item{na.action}{\code{"native"} (default) passes missing values to the learner
-untouched; \code{"impute"} is only meaningful for roadrunner built-in
-learners. Nothing is ever silently dropped or imputed.}
+untouched (an error names roadrunner learners that cannot take them);
+\code{"impute"} is only meaningful for roadrunner learners that cannot take
+missing values. Nothing is ever silently dropped or imputed.}
 
 \item{alpha}{Confidence intervals have level \code{1 - alpha}.}
 
-\item{seed}{Single whole number, \verb{|seed| <= 2^53}.}
+\item{seed}{Single whole number, \verb{|seed| <= 2^53} (at most \code{2^31 - 1}
+for the roadrunner engine, whose learners take 32-bit integers).}
 
 \item{threads}{\code{NULL} (learner default) or a positive integer passed to
 the learners.}
 
 \item{engine.args}{roadrunner engine: a list with optional elements
-\code{frf}, \code{frf_effect} and \code{meep} of extra arguments for those calls
-(arguments managed by this function cannot be set). Must be empty for
-the mlr3 engine.}
+\code{frf}, \code{bart}, \code{boosted_trees}, \code{enet}, \code{tabpfn} (extra arguments for
+that learner in every fit), \code{frf_effect}, \code{bart_effect},
+\code{boosted_trees_effect}, \code{tabpfn_effect} (override them for the effect
+stage) and \code{meep} (extra arguments for the \code{meep()} calls, for example
+\code{ensemble}, \code{tune}, \code{calibrate}, \code{encoding}). Arguments managed by this
+function cannot be set. Names other than \code{frf}, \code{frf_effect} and \code{meep}
+need the upgraded \code{meep()}. Must be empty for the mlr3 engine.}
 
 \item{verbose}{Report progress with \code{message()}.}
 }
@@ -94,7 +103,8 @@ the mlr3 engine.}
 An object of class \code{"dr_learner"}, a list with elements \code{call},
 \code{meta}, \code{n}, \code{K}, \code{folds}, \code{clusters}, \code{weights}, \code{Y}, \code{W}, \code{V},
 \code{x.names}, \code{nuisance} (out-of-fold \code{mu0}, \code{mu1}, \code{e} used in the score,
-\code{e.raw}, \code{e.known}, \code{n_clipped}, \code{fold_failures}), \code{scores}, \code{ate},
+\code{e.raw}, \code{e.known}, \code{n_clipped}, \code{fold_failures}, \code{ensemble_weights}
+(stack weights on the meep path, else \code{NULL})), \code{scores}, \code{ate},
 \code{ate_sample} (when weights were given), \code{tau} (out-of-fold CATE),
 \code{effect_model}, \code{timing} and \code{warnings}. Use \code{\link[=dr_scores]{dr_scores()}} to get the
 scores.
@@ -146,24 +156,92 @@ data are not subject to cross-fitting honesty.
 
 \section{Engine "roadrunner" (default)}{
 
-\code{learners = NULL} is \code{list(nuisance = "frf", effect = "frf")}, run through a
-direct fold loop over \code{\link[roadrunner:frf]{roadrunner::frf()}}; the call is
-\verb{frf(x, y, num.trees = 500, num.threads = threads, seed = seed, sample.weights, probability = <binary outcome or propensity>)} plus any
+\code{learners = NULL} (and \code{learners = "frf"}) is \code{list(nuisance = "frf", effect = "frf")}, run through a direct fold loop over \code{\link[roadrunner:frf]{roadrunner::frf()}};
+the call is \verb{frf(x, y, num.trees = 500, num.threads = threads, seed = seed, sample.weights, probability = <binary outcome or propensity>)} plus any
 arguments in \code{engine.args$frf} (and \code{engine.args$frf_effect} for the effect
 stage). Binary outcomes are fit as probability forests (risk-difference
 scale); the propensity is a probability forest. \code{frf} handles missing
-values and factors natively.
+values and factors natively. This path works with every roadrunner version
+the package supports (0.0.0.9085 or later).
 
-Other \code{learners} values use \code{\link[roadrunner:meep]{roadrunner::meep()}} (a cross-fitted
-stacked ensemble): a character vector of built-in names (\code{"ares"},
-\code{"krls"}, \code{"ols"}, \code{"logreg"}, \code{"plda"}, \code{"bgam"}; a gaussian-only set
-gets \code{"logreg"} appended and a binomial-only set \code{"ols"}), or a fully
-named list of meep adapters. The meep path is not claimed to be fast:
-meep fits a pooled outcome and a treatment model besides the arm models, so
-the treatment nuisance is wasted work when \code{e} is known. Built-in
-learners cannot take missing values: with \code{na.action = "native"} an
-error says so; with \code{"impute"} they are median/mode imputed inside each
-learner fit.
+Other learners go through \code{\link[roadrunner:meep]{roadrunner::meep()}}, roadrunner's cross-fitting
+engine. \code{learners} may be a bare character vector, which is used for both
+stages (\code{learners = "bart"}), or \code{list(nuisance = , effect = )} where each
+element is a character vector, a fully named list of meep adapters, or
+\code{NULL} (= \code{"frf"}). Several names form a stack (non-negative least squares
+weights over the learners' cross-fitted predictions, \code{ensemble = "stack"};
+use \code{engine.args$meep = list(ensemble = "average")} for an equal-weight
+average). The weights of a stack are returned in
+\verb{$nuisance$ensemble_weights}.\tabular{ll}{
+   \code{learners} \tab needs \cr
+   \code{NULL}, \code{"frf"} \tab any supported roadrunner (direct loop) \cr
+   \code{"ares"}, \code{"krls"}, \code{"ols"}, \code{"logreg"}, \code{"plda"}, \code{"bgam"} \tab any supported roadrunner \cr
+   \code{"bart"} \tab roadrunner with the upgraded \code{meep()} (0.0.0.9086+) \cr
+   \code{"boosted_trees"} \tab upgraded \code{meep()} \cr
+   \code{"enet"} \tab upgraded \code{meep()}; binary targets only \cr
+   \code{"tabpfn"} \tab upgraded \code{meep()}, the tabpfn package and Python \cr
+   \code{c("frf", "bart")}, any combination with \code{"frf"} \tab upgraded \code{meep()} \cr
+}
+
+
+Valid names and what each can do are read from the capability table
+\code{roadrunner::meep_learners()} (one row per learner: which target families
+it fits, whether it takes observation weights, whether it takes missing
+values and factors untouched, whether its seed and thread count are
+honoured), not from a list in this package. A roadrunner without the
+upgraded \code{meep()} (detected by feature, not by version number) only offers
+\code{"frf"} alone and the six built-in names; asking for anything else stops
+with a message saying which roadrunner is needed. \code{"enet"} fits binary
+targets only, so use it with a continuous \code{Y} only together with another
+learner or as \code{list(nuisance = c("enet", "frf"), ...)}; coverage of the
+targets (continuous outcome, binary propensity, continuous effect) is
+checked before anything is fitted. The built-in sets \code{"ols"} and
+\code{"logreg"}/\code{"plda"} are completed as in earlier versions (a gaussian-only
+set gets \code{"logreg"} appended for the propensity and a binomial-only set
+\code{"ols"}; an effect set without a continuous learner gets \code{"ols"}).
+
+With the upgraded \code{meep()}, one call fits only the nuisances needed (the
+two arm outcome models, plus the propensity only when \code{e} is estimated),
+with \code{tune = "none"} and \code{calibrate = "none"} so the predictions are plain
+cross-fitted ones, on the folds of this function, with the seed and the
+number of threads forwarded. Anything else can be changed with
+\code{engine.args$meep}. The effect model is one more call with the
+pseudo-outcomes as the outcome and an eager final fit. Per-learner
+arguments go in \code{engine.args$bart}, \verb{$boosted_trees}, \verb{$enet}, \verb{$tabpfn}
+and \verb{$frf} (and \verb{$<name>_effect} for the effect stage); \code{frf} in a stack
+defaults to 500 trees. The per-learner predictions are exactly
+out-of-fold; with a stack of several learners the stacking weights are
+fitted on all rows' outcomes, so the combination is not strictly out of
+fold (second order); \code{second_stage = "nested"} is not affected.
+
+Missing values and factors follow the capability table.
+With \code{na.action = "native"}, learners whose \code{na_native} entry is \code{TRUE}
+(\code{frf}, \code{boosted_trees}, \code{tabpfn}) receive missing values and factor
+columns untouched; if the covariates contain missing values and the set
+contains any other learner, an error names those learners (a mixed set such
+as \code{c("frf", "bart")} therefore errors). With \code{na.action = "impute"} the
+other learners impute (median/mode) inside each fit and the native ones use
+the values as they are. Factors are expanded inside the fit for learners
+that do not take them (see \code{encoding} in \code{\link[roadrunner:meep]{roadrunner::meep()}}, settable
+through \code{engine.args$meep}). At \code{predict()}, rows with missing effect
+covariates get \code{NA} from learners that cannot take them (with
+roadrunner's own warning) unless the model was trained with
+\code{na.action = "impute"}.
+
+TabPFN is optional (the tabpfn package is only suggested) and needs a
+working Python environment (see \code{?tabpfn::tab_pfn}); nothing is installed
+or downloaded by this function. It is slow on a CPU, does not take
+observation weights, and is limited to 5000 training rows per fit on a CPU.
+These limits are checked, with clear errors, before any model is fitted
+(opt-outs through \code{engine.args$tabpfn}); a message gives the number of
+TabPFN fits. \code{second_stage = "crossfit"} or \code{"none"} cuts them sharply.
+
+With \code{second_stage = "nested"} a meep-path effect stage costs about \code{K}
+times (\code{K} inner cross-fits plus one final fit) of the effect learner.
+A fitted \code{"bart"} model is large (of the order of 15 MB); the object
+survives \code{saveRDS()}/\code{readRDS()}.
+
+Lists of meep adapters keep the earlier \code{meep()} call on every roadrunner.
 }
 
 \section{Engine "mlr3"}{
@@ -188,7 +266,11 @@ Every learner fit is preceded by \code{set.seed(seed)} (and \code{seed = seed} f
 frf), so each fit is reproducible from its training rows and the seed
 alone, independent of call order, scheme and thread count. Folds do not
 use R's RNG. Learners that are thread-dependent (for example ranger)
-may still change with \code{threads}. R's RNG state is restored on exit.
+may still change with \code{threads}. On the meep path, \code{frf}, \code{bart}
+(with a seed), \code{boosted_trees} and \code{enet} give the same fit for every
+thread count; \code{tabpfn} is not promised to. The \code{seed} and
+\code{thread_invariant} columns of \code{roadrunner::meep_learners()} list this.
+R's RNG state is restored on exit.
 }
 
 \examples{
@@ -205,6 +287,16 @@ fit <- dr_learner(Y, W, X, e = 0.5, folds = 3, second_stage = "crossfit",
 fit
 head(dr_scores(fit))
 predict(fit, newdata = X[1:5, ])
+}
+\donttest{
+# bart by name needs a roadrunner whose meep() exports meep_learners()
+if (requireNamespace("roadrunner", quietly = TRUE) &&
+    "meep_learners" \%in\% getNamespaceExports("roadrunner")) {
+  fit_bart <- dr_learner(Y, W, X, e = 0.5, folds = 3,
+                         second_stage = "crossfit", learners = "bart",
+                         threads = 1)
+  fit_bart$ate
+}
 }
 }
 \references{

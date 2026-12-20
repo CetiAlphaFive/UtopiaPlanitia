@@ -39,25 +39,94 @@
 #' data are not subject to cross-fitting honesty.
 #'
 #' @section Engine "roadrunner" (default):
-#' `learners = NULL` is `list(nuisance = "frf", effect = "frf")`, run through a
-#' direct fold loop over [roadrunner::frf()]; the call is
-#' `frf(x, y, num.trees = 500, num.threads = threads, seed = seed,
+#' `learners = NULL` (and `learners = "frf"`) is `list(nuisance = "frf",
+#' effect = "frf")`, run through a direct fold loop over [roadrunner::frf()];
+#' the call is `frf(x, y, num.trees = 500, num.threads = threads, seed = seed,
 #' sample.weights, probability = <binary outcome or propensity>)` plus any
 #' arguments in `engine.args$frf` (and `engine.args$frf_effect` for the effect
 #' stage). Binary outcomes are fit as probability forests (risk-difference
 #' scale); the propensity is a probability forest. `frf` handles missing
-#' values and factors natively.
+#' values and factors natively. This path works with every roadrunner version
+#' the package supports (0.0.0.9085 or later).
 #'
-#' Other `learners` values use [roadrunner::meep()] (a cross-fitted
-#' stacked ensemble): a character vector of built-in names (`"ares"`,
-#' `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"`; a gaussian-only set
-#' gets `"logreg"` appended and a binomial-only set `"ols"`), or a fully
-#' named list of meep adapters. The meep path is not claimed to be fast:
-#' meep fits a pooled outcome and a treatment model besides the arm models, so
-#' the treatment nuisance is wasted work when `e` is known. Built-in
-#' learners cannot take missing values: with `na.action = "native"` an
-#' error says so; with `"impute"` they are median/mode imputed inside each
-#' learner fit.
+#' Other learners go through [roadrunner::meep()], roadrunner's cross-fitting
+#' engine. `learners` may be a bare character vector, which is used for both
+#' stages (`learners = "bart"`), or `list(nuisance = , effect = )` where each
+#' element is a character vector, a fully named list of meep adapters, or
+#' `NULL` (= `"frf"`). Several names form a stack (non-negative least squares
+#' weights over the learners' cross-fitted predictions, `ensemble = "stack"`;
+#' use `engine.args$meep = list(ensemble = "average")` for an equal-weight
+#' average). The weights of a stack are returned in
+#' `$nuisance$ensemble_weights`.
+#'
+#' | `learners`                | needs                                                  |
+#' |:--------------------------|:-------------------------------------------------------|
+#' | `NULL`, `"frf"`           | any supported roadrunner (direct loop)                 |
+#' | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | any supported roadrunner |
+#' | `"bart"`                  | roadrunner with the upgraded `meep()` (0.0.0.9086+)    |
+#' | `"boosted_trees"`         | upgraded `meep()`                                      |
+#' | `"enet"`                  | upgraded `meep()`; binary targets only                 |
+#' | `"tabpfn"`                | upgraded `meep()`, the tabpfn package and Python       |
+#' | `c("frf", "bart")`, any combination with `"frf"` | upgraded `meep()`        |
+#'
+#' Valid names and what each can do are read from the capability table
+#' `roadrunner::meep_learners()` (one row per learner: which target families
+#' it fits, whether it takes observation weights, whether it takes missing
+#' values and factors untouched, whether its seed and thread count are
+#' honoured), not from a list in this package. A roadrunner without the
+#' upgraded `meep()` (detected by feature, not by version number) only offers
+#' `"frf"` alone and the six built-in names; asking for anything else stops
+#' with a message saying which roadrunner is needed. `"enet"` fits binary
+#' targets only, so use it with a continuous `Y` only together with another
+#' learner or as `list(nuisance = c("enet", "frf"), ...)`; coverage of the
+#' targets (continuous outcome, binary propensity, continuous effect) is
+#' checked before anything is fitted. The built-in sets `"ols"` and
+#' `"logreg"`/`"plda"` are completed as in earlier versions (a gaussian-only
+#' set gets `"logreg"` appended for the propensity and a binomial-only set
+#' `"ols"`; an effect set without a continuous learner gets `"ols"`).
+#'
+#' With the upgraded `meep()`, one call fits only the nuisances needed (the
+#' two arm outcome models, plus the propensity only when `e` is estimated),
+#' with `tune = "none"` and `calibrate = "none"` so the predictions are plain
+#' cross-fitted ones, on the folds of this function, with the seed and the
+#' number of threads forwarded. Anything else can be changed with
+#' `engine.args$meep`. The effect model is one more call with the
+#' pseudo-outcomes as the outcome and an eager final fit. Per-learner
+#' arguments go in `engine.args$bart`, `$boosted_trees`, `$enet`, `$tabpfn`
+#' and `$frf` (and `$<name>_effect` for the effect stage); `frf` in a stack
+#' defaults to 500 trees. The per-learner predictions are exactly
+#' out-of-fold; with a stack of several learners the stacking weights are
+#' fitted on all rows' outcomes, so the combination is not strictly out of
+#' fold (second order); `second_stage = "nested"` is not affected.
+#'
+#' Missing values and factors follow the capability table.
+#' With `na.action = "native"`, learners whose `na_native` entry is `TRUE`
+#' (`frf`, `boosted_trees`, `tabpfn`) receive missing values and factor
+#' columns untouched; if the covariates contain missing values and the set
+#' contains any other learner, an error names those learners (a mixed set such
+#' as `c("frf", "bart")` therefore errors). With `na.action = "impute"` the
+#' other learners impute (median/mode) inside each fit and the native ones use
+#' the values as they are. Factors are expanded inside the fit for learners
+#' that do not take them (see `encoding` in [roadrunner::meep()], settable
+#' through `engine.args$meep`). At `predict()`, rows with missing effect
+#' covariates get `NA` from learners that cannot take them (with
+#' roadrunner's own warning) unless the model was trained with
+#' `na.action = "impute"`.
+#'
+#' TabPFN is optional (the tabpfn package is only suggested) and needs a
+#' working Python environment (see `?tabpfn::tab_pfn`); nothing is installed
+#' or downloaded by this function. It is slow on a CPU, does not take
+#' observation weights, and is limited to 5000 training rows per fit on a CPU.
+#' These limits are checked, with clear errors, before any model is fitted
+#' (opt-outs through `engine.args$tabpfn`); a message gives the number of
+#' TabPFN fits. `second_stage = "crossfit"` or `"none"` cuts them sharply.
+#'
+#' With `second_stage = "nested"` a meep-path effect stage costs about `K`
+#' times (`K` inner cross-fits plus one final fit) of the effect learner.
+#' A fitted `"bart"` model is large (of the order of 15 MB); the object
+#' survives `saveRDS()`/`readRDS()`.
+#'
+#' Lists of meep adapters keep the earlier `meep()` call on every roadrunner.
 #'
 #' @section Engine "mlr3":
 #' `learners` is a list with elements `outcome`, `propensity`, `effect`, each
@@ -78,7 +147,11 @@
 #' frf), so each fit is reproducible from its training rows and the seed
 #' alone, independent of call order, scheme and thread count. Folds do not
 #' use R's RNG. Learners that are thread-dependent (for example ranger)
-#' may still change with `threads`. R's RNG state is restored on exit.
+#' may still change with `threads`. On the meep path, `frf`, `bart`
+#' (with a seed), `boosted_trees` and `enet` give the same fit for every
+#' thread count; `tabpfn` is not promised to. The `seed` and
+#' `thread_invariant` columns of `roadrunner::meep_learners()` list this.
+#' R's RNG state is restored on exit.
 #'
 #' @param Y Numeric (or logical) outcome, no missing values. If every value
 #'   is 0 or 1 (and both occur) the outcome is treated as binary and the
@@ -93,17 +166,16 @@
 #'   of `X`, or a data.frame/matrix with `n` rows.
 #' @param e Known propensity score: a scalar or a length-`n` vector strictly
 #'   inside `(0, 1)`, or `NULL` to estimate it.
-#' @param weights `NULL` or non-negative sample weights. The outcome models
-#'   (both arms), the effect models and the average effect and its standard
-#'   error always use the weights. The propensity model is fit WITHOUT the
-#'   weights on the default forest path and with the mlr3 engine (an mlr3
-#'   propensity learner must still declare support for observation weights
-#'   when weights are given), but WITH the weights on the roadrunner meep path
-#'   (any other roadrunner learner), which passes them to every model. This
-#'   only matters when the propensity is estimated; it is irrelevant when `e`
-#'   is supplied. Agreement with tidyhte under weights has been checked only
-#'   with a known propensity. The paths will be made consistent in the next
-#'   version.
+#' @param weights `NULL` or non-negative sample weights. They are used by
+#'   every model: the outcome models (both arms), the propensity model when
+#'   `e` is estimated, the effect model, and the average effect and its
+#'   standard error, on every path (forest loop, meep, mlr3). An mlr3
+#'   propensity learner must therefore declare support for observation
+#'   weights when weights are given and `e` is estimated; on the meep path,
+#'   learners that cannot take weights for a fit that would be weighted (for
+#'   example `"tabpfn"` always, `"bart"` for the binary propensity) are
+#'   rejected before fitting. Agreement with tidyhte under weights has been
+#'   checked only with a known propensity.
 #' @param clusters `NULL` or a vector (length `n`) of cluster labels; whole
 #'   clusters share a fold and enter the standard error as one unit.
 #' @param folds A number of folds `K` (default 5) or a length-`n` vector of
@@ -111,26 +183,37 @@
 #' @param second_stage `"nested"` (default), `"crossfit"` or `"none"`; see
 #'   Details.
 #' @param engine `"roadrunner"` (default) or `"mlr3"`.
-#' @param learners Engine specific; see the engine sections.
+#' @param learners Engine specific; see the engine sections. Roadrunner
+#'   engine: `NULL` (forest), a character vector of learner names used for
+#'   both stages (`"bart"`, `"boosted_trees"`, `"tabpfn"`, `c("frf", "bart")`
+#'   ...), or `list(nuisance = , effect = )`. mlr3 engine: a list of
+#'   learners.
 #' @param pscore.bounds Length-2 numeric `c(lower, upper)` clipping the
 #'   *estimated* propensity (known `e` is never altered); `NULL` for none.
 #' @param na.action `"native"` (default) passes missing values to the learner
-#'   untouched; `"impute"` is only meaningful for roadrunner built-in
-#'   learners. Nothing is ever silently dropped or imputed.
+#'   untouched (an error names roadrunner learners that cannot take them);
+#'   `"impute"` is only meaningful for roadrunner learners that cannot take
+#'   missing values. Nothing is ever silently dropped or imputed.
 #' @param alpha Confidence intervals have level `1 - alpha`.
-#' @param seed Single whole number, `|seed| <= 2^53`.
+#' @param seed Single whole number, `|seed| <= 2^53` (at most `2^31 - 1`
+#'   for the roadrunner engine, whose learners take 32-bit integers).
 #' @param threads `NULL` (learner default) or a positive integer passed to
 #'   the learners.
 #' @param engine.args roadrunner engine: a list with optional elements
-#'   `frf`, `frf_effect` and `meep` of extra arguments for those calls
-#'   (arguments managed by this function cannot be set). Must be empty for
-#'   the mlr3 engine.
+#'   `frf`, `bart`, `boosted_trees`, `enet`, `tabpfn` (extra arguments for
+#'   that learner in every fit), `frf_effect`, `bart_effect`,
+#'   `boosted_trees_effect`, `tabpfn_effect` (override them for the effect
+#'   stage) and `meep` (extra arguments for the `meep()` calls, for example
+#'   `ensemble`, `tune`, `calibrate`, `encoding`). Arguments managed by this
+#'   function cannot be set. Names other than `frf`, `frf_effect` and `meep`
+#'   need the upgraded `meep()`. Must be empty for the mlr3 engine.
 #' @param verbose Report progress with `message()`.
 #'
 #' @return An object of class `"dr_learner"`, a list with elements `call`,
 #'   `meta`, `n`, `K`, `folds`, `clusters`, `weights`, `Y`, `W`, `V`,
 #'   `x.names`, `nuisance` (out-of-fold `mu0`, `mu1`, `e` used in the score,
-#'   `e.raw`, `e.known`, `n_clipped`, `fold_failures`), `scores`, `ate`,
+#'   `e.raw`, `e.known`, `n_clipped`, `fold_failures`, `ensemble_weights`
+#'   (stack weights on the meep path, else `NULL`)), `scores`, `ate`,
 #'   `ate_sample` (when weights were given), `tau` (out-of-fold CATE),
 #'   `effect_model`, `timing` and `warnings`. Use [dr_scores()] to get the
 #'   scores.
@@ -154,6 +237,16 @@
 #' fit
 #' head(dr_scores(fit))
 #' predict(fit, newdata = X[1:5, ])
+#' }
+#' \donttest{
+#' # bart by name needs a roadrunner whose meep() exports meep_learners()
+#' if (requireNamespace("roadrunner", quietly = TRUE) &&
+#'     "meep_learners" %in% getNamespaceExports("roadrunner")) {
+#'   fit_bart <- dr_learner(Y, W, X, e = 0.5, folds = 3,
+#'                          second_stage = "crossfit", learners = "bart",
+#'                          threads = 1)
+#'   fit_bart$ate
+#' }
 #' }
 #' @export
 dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
@@ -228,6 +321,7 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
   ctx$family <- family; ctx$seed <- seed; ctx$threads <- threads
   ctx$na.action <- na.action; ctx$estimating <- !e_known
   ctx$engine.args <- engine.args
+  ctx$counts <- chk$counts; ctx$n <- n; ctx$second_stage <- second_stage
   eng <- if (engine == "roadrunner") {
     .dr_engine_roadrunner(ctx, learners)
   } else {
@@ -318,6 +412,7 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
                 propensity = if (e_known) "known" else "estimated",
                 outcome_family = family, learners = eng$describe,
                 roadrunner_version = rr_v,
+                meep_api = if (engine == "roadrunner") eng$meep_api else NA_character_,
                 mlr3_version = if (engine == "mlr3")
                   as.character(utils::packageVersion("mlr3")) else NULL,
                 threads = threads),
@@ -325,7 +420,8 @@ dr_learner <- function(Y, W, X, V = NULL, e = NULL, weights = NULL,
     Y = Y, W = W, V = Vdf, x.names = names(Xdf),
     nuisance = list(mu0 = s1$mu0, mu1 = s1$mu1, e = e_used, e.raw = e_raw,
                     e.known = e_known, n_clipped = n_clipped,
-                    fold_failures = s1$fold_failures),
+                    fold_failures = s1$fold_failures,
+                    ensemble_weights = s1$ensemble_weights),
     scores = phi, ate = ate, ate_sample = ate_sample, tau = tau,
     effect_model = effect_model,
     timing = c(nuisance = t_nuis, effect = t_eff,
