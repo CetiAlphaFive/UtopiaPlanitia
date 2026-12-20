@@ -77,26 +77,71 @@ predict(fit, newdata = X[1:5, ])                # CATE for new rows
 
 The default second stage (`"nested"`) repeats stage 1 inside each outer fold,
 so it costs about `K` times the stage-1 run time; `second_stage = "crossfit"`
-is cheaper. Moderator curves, variable importance, diagnostics and plots for
-`dr_learner` fits are not included yet.
+is cheaper.
+
+### After the fit
+
+Five plain functions take a `dr_learner()` fit and work from its doubly
+robust scores (weights and clusters are honoured):
+
+* `dr_curve()`: the average effect as a function of each moderator, with
+  pointwise intervals (by level for discrete moderators, local quadratic
+  smooth for continuous ones; `band = TRUE` adds a simultaneous band).
+* `dr_project()`: projection tests of the scores on the moderators, one at a
+  time (Holm-adjusted), named, or jointly; HC3 or cluster-robust.
+* `dr_vimp()`: variable importance of each moderator for the effect, by sample
+  splitting, with standard errors and one-sided p-values. It refits the effect
+  learner, so with a stack of slow learners it costs many times the fit.
+* `dr_omnibus()`: one-sided omnibus tests of heterogeneity (calibration slope,
+  AUTOC, QINI) that are valid by sample splitting.
+* `dr_diagnose()`: out-of-fold nuisance error, overlap, score tails and, with
+  several learners, per-learner risk and stack weights.
+
+`plot()` works for curves, importance and diagnostics (needs ggplot2).
+
+```r
+set.seed(1995)
+n <- 1000
+X <- data.frame(x1 = rnorm(n), x2 = rnorm(n), x3 = rbinom(n, 1, 0.5))
+W <- rbinom(n, 1, 0.5)
+Y <- X$x1 + W * (1 + X$x2) + rnorm(n)   # the effect rises with x2 only
+
+fit <- dr_learner(Y, W, X, e = 0.5, folds = 5, second_stage = "crossfit")
+
+curves <- dr_curve(fit)    # average effect as a function of each moderator
+proj   <- dr_project(fit)  # one-at-a-time tests of the scores, Holm-adjusted
+vimp   <- dr_vimp(fit)     # variable importance, sample splitting
+omni   <- dr_omnibus(fit)  # omnibus test of heterogeneity
+diag   <- dr_diagnose(fit) # nuisance fit, overlap, score tails
+
+proj
+omni
+plot(curves)
+```
+
+This runs in a few seconds with the default forest. Fits made by an older
+UtopiaPlanitia lack the stored learner specification: curves, projections and
+diagnostics still work, while `dr_vimp()` and the default `dr_omnibus()` ask
+for a refit. The omnibus and importance functions have not been checked by a
+simulation study of their size.
 
 ### Choosing learners
 
 The default is a roadrunner forest. With a roadrunner whose `meep()` exports
-`meep_learners()` (0.0.0.9089 or later),
+`meep_learners()` (0.0.0.9089 or later; current as of 0.0.0.9093),
 other learners are one word, and several words make a stack:
 
 | `learners =`      | targets          | NA / factors | weights                    | notes |
 |:------------------|:-----------------|:-------------|:---------------------------|:------|
 | `"frf"` (default) | both             | native       | yes                        | direct loop, any roadrunner |
-| `"bart"`          | both             | expanded / imputed (0.0.0.9089) | continuous targets only | roadrunner's own bart |
+| `"bart"`          | both             | NA native (0.0.0.9091 or later), factors expanded | continuous targets only | roadrunner's own bart |
 | `"boosted_trees"` | both             | native       | yes                        | |
 | `"enet"`          | binary only      | expanded / imputed | binary only          | pair with another learner |
 | `"tabpfn"`        | both             | native       | no                         | optional `tabpfn` package, Python, CPU limit 5000 rows, slow |
 | `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | see `meep_learners()` | expanded / imputed | mostly | any supported roadrunner |
 
-(From `roadrunner::meep_learners()` of roadrunner 0.0.0.9089; the function is
-the source of truth.)
+(From `roadrunner::meep_learners()`; bart's missing-value entry is as of
+roadrunner 0.0.0.9091 or later, and the function is the source of truth.)
 
 ```r
 fit_bart  <- dr_learner(Y, W, X, e = 0.5, learners = "bart")
@@ -115,16 +160,16 @@ Things to know:
 
 * **Missing values.** Which learners take missing values natively is read
   from the installed roadrunner's `meep_learners()` table. With roadrunner
-  0.0.0.9089 these are `frf`, `boosted_trees` and `tabpfn`.
-  With the default `na.action = "native"`, a set that contains a learner that
-  cannot (so `"bart"` there, and `c("frf", "bart")`) stops with an error
-  naming it. `na.action = "impute"` opts in: those learners are
-  median/mode-imputed inside each fit (bart on 0.0.0.9089) and the native ones
-  use the values as they are. A later roadrunner whose bart takes missing
-  values natively is picked up with no change in UtopiaPlanitia (verified
-  against a local, unpublished roadrunner build: `"bart"` and `c("frf",
-  "bart")` ran on data with missing values, finite nuisances, no fold
-  failures). Do not count on it until such a roadrunner is released.
+  0.0.0.9091 or later (the text here is current as of 0.0.0.9093) `bart`
+  inside `meep()` takes missing values natively, like `frf`, `boosted_trees`
+  and `tabpfn`; on 0.0.0.9089 `bart` was median-imputed and `c("frf",
+  "bart")` was an error under `"native"`. With the default
+  `na.action = "native"`, a set that contains a learner that cannot take
+  missing values stops with an error naming it. `na.action = "impute"` opts
+  in: those learners are median/mode-imputed inside each fit and the native
+  ones use the values as they are (median imputation otherwise happens only
+  on request or in the two fallback cases roadrunner documents).
+  UtopiaPlanitia reads the table at run time, so no code changed for this.
 * **Weights.** `bart` with `weights` and an estimated propensity (or a binary
   outcome) is an error; `tabpfn` and `plda` take no weights. When `weights`
   are given and `e` is estimated, the propensity model is weighted on every
@@ -142,7 +187,8 @@ Things to know:
   `$nuisance$fold_failures` and is counted in a warning; a learner that
   failed on every fold is flagged because a stack then drops it.
 * **TabPFN** is optional, needs the `tabpfn` package and a working Python
-  environment, is slow, and on a CPU is limited to 5000 rows per fit. Nothing
+  environment, is slow, and on a CPU is limited to 5000 rows per fit. From
+  roadrunner 0.0.0.9093 its GPU memory is released after each fit. Nothing
   is downloaded when the package is installed or checked.
 
 **Installation note.** `dr_learner()` has compiled code, so installing from
