@@ -121,19 +121,23 @@
 #' estimates by exactly 0). For stage 1, adding 10 to one outcome moved that
 #' row's own stacked prediction by 0.26 (n = 400); with `"average"` by 0.
 #'
-#' Missing values and factors follow the capability table.
+#' Missing values and factors follow the capability table of the installed
+#' roadrunner (`roadrunner::meep_learners()`, columns `na_native` and
+#' `factor_native`); nothing here fixes which learner takes them.
 #' With `na.action = "native"`, learners whose `na_native` entry is `TRUE`
-#' (`frf`, `boosted_trees`, `tabpfn`) receive missing values and factor
-#' columns untouched; if the covariates contain missing values and the set
-#' contains any other learner, an error names those learners (a mixed set such
-#' as `c("frf", "bart")` therefore errors). With `na.action = "impute"` the
-#' other learners impute (median/mode) inside each fit and the native ones use
-#' the values as they are. Factors are expanded inside the fit for learners
+#' receive missing values and factor columns untouched; if the covariates
+#' contain missing values and the set contains any other learner, an error
+#' names exactly those learners (so a set mixing a native and a non-native
+#' learner errors). With `na.action = "impute"` the non-native learners
+#' impute (median/mode) inside each fit and the native ones use the values as
+#' they are; if every learner is native the option has no effect and a
+#' warning names them. With roadrunner 0.0.0.9086, `frf`, `boosted_trees`
+#' and `tabpfn` are native and `bart` is not (so it is median-imputed under
+#' `"impute"`, and `c("frf", "bart")` errors under `"native"`); a roadrunner
+#' whose table reports `bart` as native passes the values through, with no
+#' change to this package. Factors are expanded inside the fit for learners
 #' that do not take them (see `encoding` in [roadrunner::meep()], settable
-#' through `engine.args$meep`). `"bart"` imputes today when
-#' `na.action = "impute"` is chosen; whether a learner takes missing values is
-#' read from the table, so a later roadrunner could change that, but no such
-#' release exists now and nothing here relies on one. At `predict()`, rows with missing effect
+#' through `engine.args$meep`). At `predict()`, rows with missing effect
 #' covariates get `NA` from learners that cannot take them (with
 #' roadrunner's own warning) unless the model was trained with
 #' `na.action = "impute"`.

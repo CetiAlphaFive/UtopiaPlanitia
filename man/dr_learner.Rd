@@ -238,19 +238,23 @@ reuse the held-out fold (by construction, and measured with
 estimates by exactly 0). For stage 1, adding 10 to one outcome moved that
 row's own stacked prediction by 0.26 (n = 400); with \code{"average"} by 0.
 
-Missing values and factors follow the capability table.
+Missing values and factors follow the capability table of the installed
+roadrunner (\code{roadrunner::meep_learners()}, columns \code{na_native} and
+\code{factor_native}); nothing here fixes which learner takes them.
 With \code{na.action = "native"}, learners whose \code{na_native} entry is \code{TRUE}
-(\code{frf}, \code{boosted_trees}, \code{tabpfn}) receive missing values and factor
-columns untouched; if the covariates contain missing values and the set
-contains any other learner, an error names those learners (a mixed set such
-as \code{c("frf", "bart")} therefore errors). With \code{na.action = "impute"} the
-other learners impute (median/mode) inside each fit and the native ones use
-the values as they are. Factors are expanded inside the fit for learners
+receive missing values and factor columns untouched; if the covariates
+contain missing values and the set contains any other learner, an error
+names exactly those learners (so a set mixing a native and a non-native
+learner errors). With \code{na.action = "impute"} the non-native learners
+impute (median/mode) inside each fit and the native ones use the values as
+they are; if every learner is native the option has no effect and a
+warning names them. With roadrunner 0.0.0.9086, \code{frf}, \code{boosted_trees}
+and \code{tabpfn} are native and \code{bart} is not (so it is median-imputed under
+\code{"impute"}, and \code{c("frf", "bart")} errors under \code{"native"}); a roadrunner
+whose table reports \code{bart} as native passes the values through, with no
+change to this package. Factors are expanded inside the fit for learners
 that do not take them (see \code{encoding} in \code{\link[roadrunner:meep]{roadrunner::meep()}}, settable
-through \code{engine.args$meep}). \code{"bart"} imputes today when
-\code{na.action = "impute"} is chosen; whether a learner takes missing values is
-read from the table, so a later roadrunner could change that, but no such
-release exists now and nothing here relies on one. At \code{predict()}, rows with missing effect
+through \code{engine.args$meep}). At \code{predict()}, rows with missing effect
 covariates get \code{NA} from learners that cannot take them (with
 roadrunner's own warning) unless the model was trained with
 \code{na.action = "impute"}.

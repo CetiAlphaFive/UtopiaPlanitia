@@ -328,7 +328,7 @@
   nn <- .dr_nonnative(ctx, st)
   if (ctx$na.action == "native" && length(nn) && anyNA(df)) {
     cols <- names(df)[vapply(df, anyNA, logical(1))]
-    stop(sprintf("%s contain missing values (columns: %s) and the roadrunner learner(s) %s cannot take them natively. Use learners = \"frf\" (or another learner whose capability table na_native is TRUE: %s), an mlr3 engine learner with native missing-value support, or na.action = \"impute\".",
+    stop(sprintf("%s contain missing values (columns: %s) and the roadrunner learner(s) %s cannot take them natively. Use a learner that takes them natively (the capability table reports na_native = TRUE for: %s), an mlr3 engine learner with native missing-value support, or na.action = \"impute\".",
                  what, paste(cols, collapse = ", "), paste(nn, collapse = ", "),
                  paste(.dr_native_names(ctx), collapse = ", ")), call. = FALSE)
   }
@@ -714,6 +714,9 @@
 
   # missing-value imputation bookkeeping
   nonnative <- character(); native_used <- character()
+  if (ctx$na.action == "impute") {
+    native_used <- unlist(lapply(res, function(st) if (st$kind == "frf") "frf"))
+  }
   for (key in c("nuisance", "effect")) {
     st <- res[[key]]
     if (is.null(st$tokens)) next
@@ -728,7 +731,10 @@
       st$kind == "frf" || (!is.null(st$tokens) && length(.dr_nonnative(ctx, st)) == 0L)
     }, logical(1)))
     if (all_native) {
-      warning("na.action = \"impute\" has no effect with the frf learner (it handles missing values natively); nothing was imputed.",
+      nat <- unique(native_used)
+      warning(sprintf("na.action = \"impute\" has no effect with the learner%s %s (%s missing values natively); nothing was imputed.",
+                      if (length(nat) > 1L) "s" else "", paste(nat, collapse = ", "),
+                      if (length(nat) > 1L) "they take" else "it takes"),
               call. = FALSE)
     } else if (length(nonnative)) {
       message(sprintf("na.action = \"impute\": missing values are median/mode imputed inside each learner fit for %s%s.",
