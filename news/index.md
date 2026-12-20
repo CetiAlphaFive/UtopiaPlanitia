@@ -2,6 +2,178 @@
 
 ## UtopiaPlanitia (development version)
 
+### `dr_learner()` after the fit: curves, projection tests, variable importance, omnibus test, diagnostics (0.6.0)
+
+Five plain functions that take a
+[`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+fit and nothing else (no new hard dependency, no tidy syntax, no
+SuperLearner). Inference rests on the cross-fitted doubly robust scores
+in `fit$scores`, never on second-stage predictions treated as data, and
+the fit’s `weights` and `clusters` are honoured everywhere.
+
+- **[`dr_curve()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_curve.md):
+  moderator curves.** The average effect as a function of one moderator
+  at a time, with pointwise standard errors and intervals. Discrete
+  moderators (factor, character, logical, or at most 6 distinct numeric
+  values; `discrete_max`) get one weighted mean per level. Continuous
+  ones get a local quadratic smooth at a cross-validated bandwidth with
+  bias-corrected (robust) intervals; a bandwidth floor keeps at least 4
+  distinct values in every window, so moderators with few distinct
+  values (where tidyhte’s kernel smooth failed) work. The intervals are
+  pointwise; `band = TRUE` adds a sup-t simultaneous band. It skips,
+  with a note, a moderator with fewer than `2 * min_n` usable rows.
+- **[`dr_project()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_project.md):
+  projection tests.** Regresses the scores on the moderators: one
+  moderator at a time (a screen, Holm-adjusted by default), named
+  moderators, or all jointly (`joint = TRUE`; robust F and Wald).
+  Standard errors are HC3, or cluster-robust (CR1, `t(G - 1)` reference)
+  when the fit has clusters. Terms that cannot be estimated (constant
+  moderator, rank deficiency) are listed in `$skipped`, not silently
+  dropped.
+- **[`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md):
+  variable importance.** How much each moderator (or group of
+  moderators) improves the effect model, estimated by sample splitting
+  with the fit’s own effect learner refitted on the scores, with
+  standard errors and one-sided p-values (importance is not negative).
+  It needs the stored learner specification and refuses a fit that has
+  none (see below), unless you pass a `learner` function. Measured cost:
+  on the roadrunner `meep()` path at n = 1000, p = 15, the default
+  `folds = 4` makes 32 effect-learner calls and took about 38 seconds
+  for `learners = "bart"` and for `c("frf", "bart")` (about 1.2 seconds
+  a call), against about 5 seconds for the whole
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+  fit, i.e. about 8 times the fit, about 2.5 minutes for four contrasts.
+  The cost is linear in the number of moderators and in `folds`;
+  `moderators`, `groups` and a cheap `learner` cut it proportionally. A
+  direct `frf` call is about 0.014 seconds, so with the default forest
+  the call is quick.
+- **[`dr_omnibus()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_omnibus.md):
+  is there heterogeneity at all?** One-sided tests (a calibration slope,
+  and the RATE statistics AUTOC and QINI) that are valid by sample
+  splitting. The default `method = "sequential"` refits the effect model
+  on prefixes of the folds and tests each held-out fold in turn
+  (combined across folds as in Wager, 2024). `method = "oof"` is the
+  cheaper variant that uses the fit’s out-of-fold CATEs; its headline
+  p-value is the conservative `2 * median` of the per-fold p-values. The
+  pooled out-of-fold p-values are reported too but are flagged as not
+  guaranteed valid. It refuses `method = "oof"` on a
+  `second_stage = "none"` fit, and warns that the null is only
+  second-order valid on a `"crossfit"` fit.
+- **[`dr_diagnose()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_diagnose.md):
+  diagnostics.** Out-of-fold error of each nuisance model on the arm it
+  predicts, the propensity (or the note that it was known), overlap and
+  effective sample size, the tails of the scores, the effect model
+  against a constant, per-learner cross-validated risk and stack weights
+  when several learners are used, and the failed fits.
+- **Plots and printing.** All five have
+  [`print()`](https://rdrr.io/r/base/print.html) methods;
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods for
+  curves, importance and diagnostics return a ggplot object (ggplot2
+  stays in `Suggests`, with the package’s existing look).
+
+**Three new fields on the fit, additive.** `fit$spec` (the learner
+specification, which
+[`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+and the sequential
+[`dr_omnibus()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_omnibus.md)
+need to refit the effect learner), `fit$nuisance$learner_oof` and
+`fit$nuisance$learner_cv` (per-learner out-of-fold predictions and
+cross-validated risk, on the roadrunner `meep()` path; `NULL` on the
+direct `frf` and mlr3 paths). Every existing field of every existing
+[`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+result is unchanged: in the builder’s own check, 15 configurations
+(default forest with known and estimated propensity, binary outcome,
+`"bart"`, `c("frf", "bart")` with and without `ensemble = "average"`,
+mlr3, weights, clusters, all three `second_stage` values, covariates
+with missing values and a factor) compared field by field with
+[`identical()`](https://rdrr.io/r/base/identical.html) against 0.5.0
+gave identical results, apart from `timing` and `meta$package_version`.
+Independent validation of this is recorded separately. Fits made by
+0.5.0 have no `$spec`: curves, projections, diagnostics and
+`dr_omnibus(method = "oof")` work on them, and
+[`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+and the sequential omnibus stop with an instruction to refit (or pass
+`learner`).
+
+**Not included.** No `gates()` or `plot_gates()` (the owner’s separate
+branch has those), and no hooks into
+[`omni_hetero()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/omni_hetero.md).
+
+**Limits.**
+
+- The builder checked the estimators against hand calculations and
+  against
+  [`grf::rank_average_treatment_effect.fit`](https://rdrr.io/pkg/grf/man/rank_average_treatment_effect.fit.html)
+  (AUTOC and QINI agree to 6e-17), and the omnibus standard error
+  against a simulation of random rankings (0.0227 vs 0.0220).
+- **Measured size, coverage and power.** An independent Monte Carlo
+  study on *simulated* data (n in the hundreds; 6 standard-normal
+  moderators, a randomised treatment with known propensity 0.5, one
+  forest learner, no heterogeneity in the null design, and an effect
+  that grows with one moderator in the planted design) found the
+  following. The numbers are rejection rates at the 5% level unless
+  stated, from 300 to 1000 replicates (Monte Carlo error roughly 1 to 2
+  percentage points), and describe those designs only.
+  - Sequential omnibus test
+    ([`dr_omnibus()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_omnibus.md),
+    n = 600): rejects 4.3% under no heterogeneity and 100% on a planted
+    effect.
+  - [`dr_project()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_project.md):
+    single-moderator projections reject 4.0 to 6.0%; the Holm
+    family-wise rate over six moderators is 4.25%; the joint tests
+    reject 6.75 to 7.5%.
+  - [`dr_curve()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_curve.md):
+    pointwise 95% intervals cover 92.3 to 94.7% for a smooth continuous
+    curve and 95.0 to 96.0% for factor levels; the uniform band covered
+    90% (100 replicates).
+  - [`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+    (n = 600, four folds, planted moderator among six): under the null
+    the test rejects 4.3 to 6.1%, and the reported standard errors are
+    within 5% of the empirical spread of the estimates. Power for a real
+    planted moderator is only about 39% (relative importance about
+    0.16), because the two error estimates come from different halves of
+    the data.
+  - `dr_omnibus(method = "oof")`: the headline p-value rejects about
+    0.3% (very conservative; power 98 to 100% on the planted effect).
+    The pooled p is **not** size-controlled: about 8 to 10% at the 5%
+    level in the same study.
+- **Not covered by these checks.** No simulation of the continuous curve
+  with weights or clusters (verified by construction and by hand
+  calculation only). That
+  [`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+  results are unchanged from 0.5.0 was checked independently on the
+  direct-learner configurations; for the mlr3 and stacked-learner paths
+  it rests on the builder’s own check. Analytic RATE standard errors
+  were 16 to 18% above grf’s bootstrap in one comparison (conservative).
+- Pooled out-of-fold omnibus p-values are not guaranteed valid (above).
+- A stack’s weights are fitted on all rows’ outcomes, so the main-stage
+  scores carry the small second-order leak already described for stacks;
+  the tests inherit it. The nested second stage is leak-free.
+- Curve intervals are pointwise unless `band = TRUE`. The normalised
+  importance standard error treats `Var(phi)` as fixed (the test is on
+  the unnormalised quantity).
+- The number of learner fits per
+  [`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+  call on the `meep()` path was derived from the design and the timings,
+  not counted directly.
+- The cross-validated bandwidth reached its upper candidate (half the
+  range) for smooth or flat simulated curves; that is the
+  cross-validation optimum there, not an error.
+- The builder ran the `dr_` tests (1270 passed, none failed, 5 skipped
+  that were already skipped) and never the package’s full suite.
+
+**Roadrunner text, current as of roadrunner 0.0.0.9093 (note of
+2026-12-20).** From roadrunner 0.0.0.9091, `bart` inside `meep()` takes
+missing values natively, so under `na.action = "impute"` it is no longer
+median-imputed (median or mode imputation now happens only if requested
+or in the two documented fallback cases), and `c("frf", "bart")` no
+longer errors under `"native"`. Learners by name need 0.0.0.9089 or
+later. From 0.0.0.9093 TabPFN’s GPU memory is released after each fit.
+[`dr_learner()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner.md)
+reads the capability table at run time, so no code changed. The 0.5.0
+entries below, which say bart is median-imputed, are as of roadrunner
+0.0.0.9089.
+
 ### `dr_learner()`: bart, boosted trees, TabPFN and stacks by name
 
 - **One-word learners.** On a roadrunner whose `meep()` exports
@@ -39,7 +211,8 @@
   (median/mode) inside each fit, the native ones use the values as they
   are, and one message says which is which. If every learner is native,
   `"impute"` has no effect and a warning names them. With roadrunner
-  0.0.0.9089 the native learners are `frf`, `boosted_trees` and
+  0.0.0.9089 (as of 0.0.0.9089; bart is native from 0.0.0.9091, see the
+  0.6.0 note above) the native learners are `frf`, `boosted_trees` and
   `tabpfn`; so `bart` is median-imputed under `"impute"`, and a set
   mixing it with native learners, such as `c("frf", "bart")`, is an
   error under `"native"`. A later roadrunner whose bart takes missing

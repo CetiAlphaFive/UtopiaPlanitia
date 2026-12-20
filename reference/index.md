@@ -116,3 +116,30 @@ effects, with compiled helpers.
   [`predict(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
   [`fitted(`*`<dr_learner>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_learner-methods.md)
   : Methods for dr_learner objects
+
+## DR-Learner after the fit
+
+Moderator curves, projection tests, variable importance, omnibus
+heterogeneity tests and diagnostics for a dr_learner() fit.
+
+- [`dr_curve()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_curve.md)
+  [`print(`*`<dr_curve>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_curve.md)
+  : Moderator curves: the average effect as a function of one moderator
+- [`dr_project()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_project.md)
+  [`print(`*`<dr_project>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_project.md)
+  : Projections and tests of the doubly robust scores on the moderators
+- [`dr_vimp()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+  [`print(`*`<dr_vimp>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_vimp.md)
+  : Variable importance of moderators for the treatment effect
+- [`dr_omnibus()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_omnibus.md)
+  [`print(`*`<dr_omnibus>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_omnibus.md)
+  : Omnibus test of treatment-effect heterogeneity for a DR-learner fit
+- [`dr_diagnose()`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_diagnose.md)
+  [`print(`*`<dr_diagnose>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/dr_diagnose.md)
+  : Diagnostics of a DR-learner fit
+- [`plot(`*`<dr_curve>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/plot.dr_curve.md)
+  : Plot moderator curves
+- [`plot(`*`<dr_vimp>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/plot.dr_vimp.md)
+  : Plot variable importance of moderators
+- [`plot(`*`<dr_diagnose>`*`)`](https://cetialphafive.github.io/UtopiaPlanitia/reference/plot.dr_diagnose.md)
+  : Plot diagnostics of a DR-learner fit

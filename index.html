@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="index.html">UtopiaPlanitia</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -127,11 +127,48 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>                                    <span class="co"># average effect and its SE</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">tau</span><span class="op">)</span>                                   <span class="co"># out-of-fold CATE</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">X</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="op">]</span><span class="op">)</span>                <span class="co"># CATE for new rows</span></span></code></pre></div>
-<p>The default second stage (<code>"nested"</code>) repeats stage 1 inside each outer fold, so it costs about <code>K</code> times the stage-1 run time; <code>second_stage = "crossfit"</code> is cheaper. Moderator curves, variable importance, diagnostics and plots for <code>dr_learner</code> fits are not included yet.</p>
+<p>The default second stage (<code>"nested"</code>) repeats stage 1 inside each outer fold, so it costs about <code>K</code> times the stage-1 run time; <code>second_stage = "crossfit"</code> is cheaper.</p>
+<div class="section level3">
+<h3 id="after-the-fit">After the fit<a class="anchor" aria-label="anchor" href="#after-the-fit"></a>
+</h3>
+<p>Five plain functions take a <code><a href="reference/dr_learner.html">dr_learner()</a></code> fit and work from its doubly robust scores (weights and clusters are honoured):</p>
+<ul>
+<li>
+<code><a href="reference/dr_curve.html">dr_curve()</a></code>: the average effect as a function of each moderator, with pointwise intervals (by level for discrete moderators, local quadratic smooth for continuous ones; <code>band = TRUE</code> adds a simultaneous band).</li>
+<li>
+<code><a href="reference/dr_project.html">dr_project()</a></code>: projection tests of the scores on the moderators, one at a time (Holm-adjusted), named, or jointly; HC3 or cluster-robust.</li>
+<li>
+<code><a href="reference/dr_vimp.html">dr_vimp()</a></code>: variable importance of each moderator for the effect, by sample splitting, with standard errors and one-sided p-values. It refits the effect learner, so with a stack of slow learners it costs many times the fit.</li>
+<li>
+<code><a href="reference/dr_omnibus.html">dr_omnibus()</a></code>: one-sided omnibus tests of heterogeneity (calibration slope, AUTOC, QINI) that are valid by sample splitting.</li>
+<li>
+<code><a href="reference/dr_diagnose.html">dr_diagnose()</a></code>: out-of-fold nuisance error, overlap, score tails and, with several learners, per-learner risk and stack weights.</li>
+</ul>
+<p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> works for curves, importance and diagnostics (needs ggplot2).</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1995</span><span class="op">)</span></span>
+<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">1000</span></span>
+<span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, x2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, x3 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">W</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fl">0.5</span><span class="op">)</span></span>
+<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">$</span><span class="va">x1</span> <span class="op">+</span> <span class="va">W</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">+</span> <span class="va">X</span><span class="op">$</span><span class="va">x2</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>   <span class="co"># the effect rises with x2 only</span></span>
+<span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_learner.html">dr_learner</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">W</span>, <span class="va">X</span>, e <span class="op">=</span> <span class="fl">0.5</span>, folds <span class="op">=</span> <span class="fl">5</span>, second_stage <span class="op">=</span> <span class="st">"crossfit"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">curves</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_curve.html">dr_curve</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>    <span class="co"># average effect as a function of each moderator</span></span>
+<span><span class="va">proj</span>   <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_project.html">dr_project</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>  <span class="co"># one-at-a-time tests of the scores, Holm-adjusted</span></span>
+<span><span class="va">vimp</span>   <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_vimp.html">dr_vimp</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>     <span class="co"># variable importance, sample splitting</span></span>
+<span><span class="va">omni</span>   <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_omnibus.html">dr_omnibus</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>  <span class="co"># omnibus test of heterogeneity</span></span>
+<span><span class="va">diag</span>   <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_diagnose.html">dr_diagnose</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="co"># nuisance fit, overlap, score tails</span></span>
+<span></span>
+<span><span class="va">proj</span></span>
+<span><span class="va">omni</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">curves</span><span class="op">)</span></span></code></pre></div>
+<p>This runs in a few seconds with the default forest. Fits made by an older UtopiaPlanitia lack the stored learner specification: curves, projections and diagnostics still work, while <code><a href="reference/dr_vimp.html">dr_vimp()</a></code> and the default <code><a href="reference/dr_omnibus.html">dr_omnibus()</a></code> ask for a refit. In simulations on simulated data at n in the hundreds, the sequential omnibus test rejected 4.3% at the 5% level under no heterogeneity, and variable importance rejected 4.3 to 6.1% under the null but had only about 39% power for a real planted moderator at n = 600; see the 0.6.0 notes in <code>NEWS.md</code> for the full list and what was not checked.</p>
+</div>
 <div class="section level3">
 <h3 id="choosing-learners">Choosing learners<a class="anchor" aria-label="anchor" href="#choosing-learners"></a>
 </h3>
-<p>The default is a roadrunner forest. With a roadrunner whose <code>meep()</code> exports <code>meep_learners()</code> (0.0.0.9089 or later), other learners are one word, and several words make a stack:</p>
+<p>The default is a roadrunner forest. With a roadrunner whose <code>meep()</code> exports <code>meep_learners()</code> (0.0.0.9089 or later; current as of 0.0.0.9093), other learners are one word, and several words make a stack:</p>
 <table class="table">
 <colgroup>
 <col width="22%">
@@ -159,7 +196,7 @@
 <tr>
 <td align="left"><code>"bart"</code></td>
 <td align="left">both</td>
-<td align="left">expanded / imputed (0.0.0.9089)</td>
+<td align="left">NA native (0.0.0.9091 or later), factors expanded</td>
 <td align="left">continuous targets only</td>
 <td align="left">roadrunner’s own bart</td>
 </tr>
@@ -196,8 +233,8 @@
 </tr>
 </tbody>
 </table>
-<p>(From <code><a href="https://cetialphafive.github.io/roadrunner/reference/meep_learners.html" class="external-link">roadrunner::meep_learners()</a></code> of roadrunner 0.0.0.9089; the function is the source of truth.)</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>(From <code><a href="https://cetialphafive.github.io/roadrunner/reference/meep_learners.html" class="external-link">roadrunner::meep_learners()</a></code>; bart’s missing-value entry is as of roadrunner 0.0.0.9091 or later, and the function is the source of truth.)</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_bart</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_learner.html">dr_learner</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">W</span>, <span class="va">X</span>, e <span class="op">=</span> <span class="fl">0.5</span>, learners <span class="op">=</span> <span class="st">"bart"</span><span class="op">)</span></span>
 <span><span class="va">fit_stack</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dr_learner.html">dr_learner</a></span><span class="op">(</span><span class="va">Y</span>, <span class="va">W</span>, <span class="va">X</span>, e <span class="op">=</span> <span class="fl">0.5</span>, learners <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"frf"</span>, <span class="st">"bart"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co"># fit_tab &lt;- dr_learner(Y, W, X, e = 0.5, second_stage = "crossfit",</span></span>
@@ -206,7 +243,7 @@
 <p>Things to know:</p>
 <ul>
 <li>
-<strong>Missing values.</strong> Which learners take missing values natively is read from the installed roadrunner’s <code>meep_learners()</code> table. With roadrunner 0.0.0.9089 these are <code>frf</code>, <code>boosted_trees</code> and <code>tabpfn</code>. With the default <code>na.action = "native"</code>, a set that contains a learner that cannot (so <code>"bart"</code> there, and <code>c("frf", "bart")</code>) stops with an error naming it. <code>na.action = "impute"</code> opts in: those learners are median/mode-imputed inside each fit (bart on 0.0.0.9089) and the native ones use the values as they are. A later roadrunner whose bart takes missing values natively is picked up with no change in UtopiaPlanitia (verified against a local, unpublished roadrunner build: <code>"bart"</code> and <code>c("frf", "bart")</code> ran on data with missing values, finite nuisances, no fold failures). Do not count on it until such a roadrunner is released.</li>
+<strong>Missing values.</strong> Which learners take missing values natively is read from the installed roadrunner’s <code>meep_learners()</code> table. With roadrunner 0.0.0.9091 or later (the text here is current as of 0.0.0.9093) <code>bart</code> inside <code>meep()</code> takes missing values natively, like <code>frf</code>, <code>boosted_trees</code> and <code>tabpfn</code>; on 0.0.0.9089 <code>bart</code> was median-imputed and <code>c("frf", "bart")</code> was an error under <code>"native"</code>. With the default <code>na.action = "native"</code>, a set that contains a learner that cannot take missing values stops with an error naming it. <code>na.action = "impute"</code> opts in: those learners are median/mode-imputed inside each fit and the native ones use the values as they are (median imputation otherwise happens only on request or in the two fallback cases roadrunner documents). UtopiaPlanitia reads the table at run time, so no code changed for this.</li>
 <li>
 <strong>Weights.</strong> <code>bart</code> with <code>weights</code> and an estimated propensity (or a binary outcome) is an error; <code>tabpfn</code> and <code>plda</code> take no weights. When <code>weights</code> are given and <code>e</code> is estimated, the propensity model is weighted on every path. This changes the numbers of the forest and mlr3 paths in that case only.</li>
 <li>
@@ -214,7 +251,7 @@
 <li>
 <strong>Failed fits.</strong> Every failed learner fit is one row of <code>$nuisance$fold_failures</code> and is counted in a warning; a learner that failed on every fold is flagged because a stack then drops it.</li>
 <li>
-<strong>TabPFN</strong> is optional, needs the <code>tabpfn</code> package and a working Python environment, is slow, and on a CPU is limited to 5000 rows per fit. Nothing is downloaded when the package is installed or checked.</li>
+<strong>TabPFN</strong> is optional, needs the <code>tabpfn</code> package and a working Python environment, is slow, and on a CPU is limited to 5000 rows per fit. From roadrunner 0.0.0.9093 its GPU memory is released after each fit. Nothing is downloaded when the package is installed or checked.</li>
 </ul>
 <p><strong>Installation note.</strong> <code><a href="reference/dr_learner.html">dr_learner()</a></code> has compiled code, so installing from source needs a C++ compiler. It also needs <a href="https://github.com/CetiAlphaFive/roadrunner" class="external-link">roadrunner</a> (&gt;= 0.0.0.9085), which is on GitHub, not CRAN; <code><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak::pak()</a></code> installs it automatically through the <code>Remotes</code> field.</p>
 </div>

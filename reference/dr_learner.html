@@ -19,7 +19,7 @@ with sample weights and clustered standard errors."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">UtopiaPlanitia</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.5.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -207,10 +207,14 @@ need the upgraded <code>meep()</code>. Must be empty for the mlr3 engine.</p></d
 <code>meta</code>, <code>n</code>, <code>K</code>, <code>folds</code>, <code>clusters</code>, <code>weights</code>, <code>Y</code>, <code>W</code>, <code>V</code>,
 <code>x.names</code>, <code>nuisance</code> (out-of-fold <code>mu0</code>, <code>mu1</code>, <code>e</code> used in the score,
 <code>e.raw</code>, <code>e.known</code>, <code>n_clipped</code>, <code>fold_failures</code>, <code>ensemble_weights</code>
-(stack weights on the meep path, else <code>NULL</code>)), <code>scores</code>, <code>ate</code>,
+(stack weights on the meep path, else <code>NULL</code>), <code>learner_oof</code> (on the
+meep path a list of the per-learner out-of-fold prediction matrices
+<code>mu0</code>, <code>mu1</code> and <code>treatment</code>, else <code>NULL</code>) and <code>learner_cv</code> (meep's
+per-learner cross-validated loss table, else <code>NULL</code>)), <code>scores</code>, <code>ate</code>,
 <code>ate_sample</code> (when weights were given), <code>tau</code> (out-of-fold CATE),
-<code>effect_model</code>, <code>timing</code> and <code>warnings</code>. Use <code><a href="dr_scores.html">dr_scores()</a></code> to get the
-scores.</p>
+<code>effect_model</code>, <code>timing</code>, <code>warnings</code> and <code>spec</code> (the settings needed to
+rebuild the effect learner, used by <code><a href="dr_vimp.html">dr_vimp()</a></code> and <code><a href="dr_omnibus.html">dr_omnibus()</a></code>). Use
+<code><a href="dr_scores.html">dr_scores()</a></code> to get the scores.</p>
     </div>
     <div class="section level2">
     <h2 id="what-is-compiled">What is compiled<a class="anchor" aria-label="anchor" href="#what-is-compiled"></a></h2>
@@ -266,8 +270,9 @@ element is a character vector, a fully named list of meep adapters, or
 weights over the learners' cross-fitted predictions, <code>ensemble = "stack"</code>;
 use <code>engine.args$meep = list(ensemble = "average")</code> for an equal-weight
 average). The weights of a stack are returned in
-<code>$nuisance$ensemble_weights</code>.</p><table class="table table"><tr><td><code>learners</code></td><td>needs</td></tr><tr><td><code>NULL</code>, <code>"frf"</code></td><td>any supported roadrunner (direct loop)</td></tr><tr><td><code>"ares"</code>, <code>"krls"</code>, <code>"ols"</code>, <code>"logreg"</code>, <code>"plda"</code>, <code>"bgam"</code></td><td>any supported roadrunner</td></tr><tr><td><code>"bart"</code></td><td>roadrunner with the upgraded <code>meep()</code> (0.0.0.9089+)</td></tr><tr><td><code>"boosted_trees"</code></td><td>upgraded <code>meep()</code></td></tr><tr><td><code>"enet"</code></td><td>upgraded <code>meep()</code>; binary targets only</td></tr><tr><td><code>"tabpfn"</code></td><td>upgraded <code>meep()</code>, the tabpfn package and Python</td></tr><tr><td><code>c("frf", "bart")</code>, any combination with <code>"frf"</code></td><td>upgraded <code>meep()</code></td></tr></table><p>The upgraded <code>meep()</code> is on the main branch of roadrunner (version
-0.0.0.9089 or later); install it with
+<code>$nuisance$ensemble_weights</code>.</p><table class="table table"><tr><td><code>learners</code></td><td>needs</td></tr><tr><td><code>NULL</code>, <code>"frf"</code></td><td>any supported roadrunner (direct loop)</td></tr><tr><td><code>"ares"</code>, <code>"krls"</code>, <code>"ols"</code>, <code>"logreg"</code>, <code>"plda"</code>, <code>"bgam"</code></td><td>any supported roadrunner</td></tr><tr><td><code>"bart"</code></td><td>roadrunner with the upgraded <code>meep()</code> (0.0.0.9089+; missing values native from 0.0.0.9091)</td></tr><tr><td><code>"boosted_trees"</code></td><td>upgraded <code>meep()</code></td></tr><tr><td><code>"enet"</code></td><td>upgraded <code>meep()</code>; binary targets only</td></tr><tr><td><code>"tabpfn"</code></td><td>upgraded <code>meep()</code>, the tabpfn package and Python</td></tr><tr><td><code>c("frf", "bart")</code>, any combination with <code>"frf"</code></td><td>upgraded <code>meep()</code></td></tr></table><p>The upgraded <code>meep()</code> is on the main branch of roadrunner (version
+0.0.0.9089 or later; from 0.0.0.9093 TabPFN's GPU memory is released after
+each fit); install it with
 <code>remotes::install_github("CetiAlphaFive/roadrunner")</code>. With the released roadrunner
 0.0.0.9085 everything from before works (the forest by direct loop, the six
 built-in names, the mlr3 engine) and the new names stop with an informative
@@ -323,11 +328,14 @@ names exactly those learners (so a set mixing a native and a non-native
 learner errors). With <code>na.action = "impute"</code> the non-native learners
 impute (median/mode) inside each fit and the native ones use the values as
 they are; if every learner is native the option has no effect and a
-warning names them. With roadrunner 0.0.0.9089, <code>frf</code>, <code>boosted_trees</code>
-and <code>tabpfn</code> are native and <code>bart</code> is not (so it is median-imputed under
-<code>"impute"</code>, and <code>c("frf", "bart")</code> errors under <code>"native"</code>); a roadrunner
-whose table reports <code>bart</code> as native passes the values through, with no
-change to this package. Factors are expanded inside the fit for learners
+warning names them. With roadrunner 0.0.0.9091 or later (this text is current as of 0.0.0.9093),
+<code>frf</code>, <code>boosted_trees</code>, <code>tabpfn</code> and <code>bart</code> are native: <code>bart</code> inside
+<code>meep()</code> takes missing values as they are, and imputation happens only on
+request or in the two fallback cases roadrunner documents (so
+<code>c("frf", "bart")</code> does not error under <code>"native"</code>). On roadrunner 0.0.0.9089,
+<code>bart</code> was not native (it was median-imputed under <code>"impute"</code>, and
+<code>c("frf", "bart")</code> errored under <code>"native"</code>). The capability table is read at
+run time, so this package needs no change. Factors are expanded inside the fit for learners
 that do not take them (see <code>encoding</code> in <code><a href="https://cetialphafive.github.io/roadrunner/reference/meep.html" class="external-link">roadrunner::meep()</a></code>, settable
 through <code>engine.args$meep</code>). At <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, rows with missing effect
 covariates get <code>NA</code> from learners that cannot take them (with
