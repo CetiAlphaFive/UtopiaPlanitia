@@ -21,3 +21,7 @@ dr_cpp_check_folds <- function(folds, K, W, cluster_codes) {
     .Call(`_UtopiaPlanitia_dr_cpp_check_folds`, folds, K, W, cluster_codes)
 }
 
+dr_cpp_dense_codes <- function(x) {
+    .Call(`_UtopiaPlanitia_dr_cpp_dense_codes`, x)
+}
+

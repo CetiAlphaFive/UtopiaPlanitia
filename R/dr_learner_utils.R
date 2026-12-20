@@ -40,6 +40,10 @@
 
 .dr_cluster_codes <- function(clusters) {
   if (is.null(clusters)) return(NULL)
+  if (is.integer(clusters)) {
+    codes <- dr_cpp_dense_codes(as.integer(clusters))
+    if (!is.null(codes)) return(codes)
+  }
   match(clusters, unique(clusters)) - 1L
 }
 
@@ -108,25 +112,18 @@ dr_folds <- function(n, K = 5L, clusters = NULL, seed = 1995) {
 #' @export
 dr_pseudo <- function(Y, W, e, mu0, mu1) {
   n <- length(Y)
-  if (is.logical(W)) W <- as.integer(W)
-  if (!is.numeric(Y) || !is.numeric(W) || !is.numeric(e) ||
+  if (!is.numeric(Y) || !(is.numeric(W) || is.logical(W)) || !is.numeric(e) ||
       !is.numeric(mu0) || !is.numeric(mu1)) {
     stop("Y, W, e, mu0 and mu1 must be numeric.", call. = FALSE)
   }
-  if (length(e) == 1L) e <- rep(e, n)
-  if (length(W) != n || length(e) != n || length(mu0) != n ||
-      length(mu1) != n) {
+  if (length(W) != n || !(length(e) == 1L || length(e) == n) ||
+      length(mu0) != n || length(mu1) != n) {
     stop("Y, W, e, mu0 and mu1 must have the same length (e may be a scalar).",
          call. = FALSE)
   }
-  ok <- !is.na(W)
-  if (any(!(W[ok] %in% c(0, 1)))) stop("W must be 0 or 1.", call. = FALSE)
-  fin <- is.finite(e)
-  if (any(e[fin] <= 0 | e[fin] >= 1)) {
-    stop("e must lie strictly inside (0, 1).", call. = FALSE)
-  }
-  dr_cpp_pseudo(as.numeric(Y), as.integer(W), as.numeric(e),
-                as.numeric(mu0), as.numeric(mu1))
+  # W is 0/1-checked and e range-checked inside the compiled code (one pass
+  # each); a scalar e is used as is rather than recycled.
+  dr_cpp_pseudo(Y, W, e, mu0, mu1)
 }
 
 #' Average effect and standard error from DR scores

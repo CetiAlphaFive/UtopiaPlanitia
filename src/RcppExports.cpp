@@ -15,7 +15,6 @@ IntegerVector dr_cpp_folds(int n, int K, Nullable<IntegerVector> cluster_codes, 
 RcppExport SEXP _UtopiaPlanitia_dr_cpp_folds(SEXP nSEXP, SEXP KSEXP, SEXP cluster_codesSEXP, SEXP seedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< int >::type n(nSEXP);
     Rcpp::traits::input_parameter< int >::type K(KSEXP);
     Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
@@ -25,13 +24,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // dr_cpp_pseudo
-NumericVector dr_cpp_pseudo(NumericVector Y, IntegerVector W, NumericVector e, NumericVector mu0, NumericVector mu1);
+NumericVector dr_cpp_pseudo(NumericVector Y, NumericVector W, NumericVector e, NumericVector mu0, NumericVector mu1);
 RcppExport SEXP _UtopiaPlanitia_dr_cpp_pseudo(SEXP YSEXP, SEXP WSEXP, SEXP eSEXP, SEXP mu0SEXP, SEXP mu1SEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< NumericVector >::type Y(YSEXP);
-    Rcpp::traits::input_parameter< IntegerVector >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type W(WSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type e(eSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type mu0(mu0SEXP);
     Rcpp::traits::input_parameter< NumericVector >::type mu1(mu1SEXP);
@@ -44,7 +42,6 @@ List dr_cpp_clip(NumericVector e, double lo, double hi);
 RcppExport SEXP _UtopiaPlanitia_dr_cpp_clip(SEXP eSEXP, SEXP loSEXP, SEXP hiSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< NumericVector >::type e(eSEXP);
     Rcpp::traits::input_parameter< double >::type lo(loSEXP);
     Rcpp::traits::input_parameter< double >::type hi(hiSEXP);
@@ -57,7 +54,6 @@ List dr_cpp_ate(NumericVector phi, Nullable<NumericVector> weights, Nullable<Int
 RcppExport SEXP _UtopiaPlanitia_dr_cpp_ate(SEXP phiSEXP, SEXP weightsSEXP, SEXP cluster_codesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< NumericVector >::type phi(phiSEXP);
     Rcpp::traits::input_parameter< Nullable<NumericVector> >::type weights(weightsSEXP);
     Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
@@ -70,12 +66,21 @@ List dr_cpp_check_folds(IntegerVector folds, int K, IntegerVector W, Nullable<In
 RcppExport SEXP _UtopiaPlanitia_dr_cpp_check_folds(SEXP foldsSEXP, SEXP KSEXP, SEXP WSEXP, SEXP cluster_codesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< IntegerVector >::type folds(foldsSEXP);
     Rcpp::traits::input_parameter< int >::type K(KSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type W(WSEXP);
     Rcpp::traits::input_parameter< Nullable<IntegerVector> >::type cluster_codes(cluster_codesSEXP);
     rcpp_result_gen = Rcpp::wrap(dr_cpp_check_folds(folds, K, W, cluster_codes));
+    return rcpp_result_gen;
+END_RCPP
+}
+// dr_cpp_dense_codes
+SEXP dr_cpp_dense_codes(IntegerVector x);
+RcppExport SEXP _UtopiaPlanitia_dr_cpp_dense_codes(SEXP xSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type x(xSEXP);
+    rcpp_result_gen = Rcpp::wrap(dr_cpp_dense_codes(x));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -86,6 +91,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_UtopiaPlanitia_dr_cpp_clip", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_clip, 3},
     {"_UtopiaPlanitia_dr_cpp_ate", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_ate, 3},
     {"_UtopiaPlanitia_dr_cpp_check_folds", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_check_folds, 4},
+    {"_UtopiaPlanitia_dr_cpp_dense_codes", (DL_FUNC) &_UtopiaPlanitia_dr_cpp_dense_codes, 1},
     {NULL, NULL, 0}
 };
 

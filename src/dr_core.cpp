@@ -76,7 +76,7 @@ int n_codes(const IntegerVector &codes, int n) {
 
 }  // namespace
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 IntegerVector dr_cpp_folds(int n, int K, Nullable<IntegerVector> cluster_codes,
                            double seed) {
   if (n < 1) Rcpp::stop("n must be positive");
@@ -106,34 +106,49 @@ IntegerVector dr_cpp_folds(int n, int K, Nullable<IntegerVector> cluster_codes,
   return out;
 }
 
-// [[Rcpp::export]]
-NumericVector dr_cpp_pseudo(NumericVector Y, IntegerVector W, NumericVector e,
+// [[Rcpp::export(rng = false)]]
+NumericVector dr_cpp_pseudo(NumericVector Y, NumericVector W, NumericVector e,
                             NumericVector mu0, NumericVector mu1) {
+  // W arrives as double (logical/integer are coerced by Rcpp, NA preserved);
+  // e may be a scalar (length 1) or length n. All validation happens here in
+  // two O(n) passes: W first, then e, so error precedence is W before e.
   const R_xlen_t n = Y.size();
-  if (W.size() != n || e.size() != n || mu0.size() != n || mu1.size() != n)
+  const bool e_scalar = (e.size() == 1);
+  if (W.size() != n || (e.size() != n && !e_scalar) || mu0.size() != n ||
+      mu1.size() != n)
     Rcpp::stop("Y, W, e, mu0 and mu1 must have the same length");
-  NumericVector phi(n);
+  const double *pY = REAL(Y), *pW = REAL(W), *pe = REAL(e);
+  const double *p0 = REAL(mu0), *p1 = REAL(mu1);
   for (R_xlen_t i = 0; i < n; ++i) {
-    const double ei = e[i];
+    const double w = pW[i];
+    if (!std::isnan(w) && w != 0.0 && w != 1.0) Rcpp::stop("W must be 0 or 1");
+  }
+  for (R_xlen_t i = 0; i < (e_scalar ? 1 : n); ++i) {
+    const double ei = pe[i];
     if (std::isfinite(ei) && !(ei > 0.0 && ei < 1.0))
       Rcpp::stop("e must lie strictly inside (0, 1)");
-    if (W[i] == NA_INTEGER) {
-      phi[i] = NA_REAL;
+  }
+  NumericVector phi(n);
+  double *out = REAL(phi);
+  for (R_xlen_t i = 0; i < n; ++i) {
+    const double w = pW[i];
+    if (std::isnan(w)) {
+      out[i] = NA_REAL;
       continue;
     }
-    if (W[i] != 0 && W[i] != 1) Rcpp::stop("W must be 0 or 1");
-    const double y = Y[i], m0 = mu0[i], m1 = mu1[i];
+    const double ei = e_scalar ? pe[0] : pe[i];
+    const double y = pY[i], m0 = p0[i], m1 = p1[i];
     // phi = mu1 - mu0 + W (Y - mu1) / e - (1 - W) (Y - mu0) / (1 - e)
-    if (W[i] == 1) {
-      phi[i] = m1 - m0 + (y - m1) / ei;
+    if (w == 1.0) {
+      out[i] = m1 - m0 + (y - m1) / ei;
     } else {
-      phi[i] = m1 - m0 - (y - m0) / (1.0 - ei);
+      out[i] = m1 - m0 - (y - m0) / (1.0 - ei);
     }
   }
   return phi;
 }
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 List dr_cpp_clip(NumericVector e, double lo, double hi) {
   const R_xlen_t n = e.size();
   NumericVector out(n);
@@ -155,7 +170,7 @@ List dr_cpp_clip(NumericVector e, double lo, double hi) {
   return List::create(_["e"] = out, _["n_lo"] = n_lo, _["n_hi"] = n_hi);
 }
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 List dr_cpp_ate(NumericVector phi, Nullable<NumericVector> weights,
                 Nullable<IntegerVector> cluster_codes) {
   const int n = static_cast<int>(phi.size());
@@ -202,7 +217,7 @@ List dr_cpp_ate(NumericVector phi, Nullable<NumericVector> weights,
                       _["sum_w"] = static_cast<double>(sw));
 }
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 List dr_cpp_check_folds(IntegerVector folds, int K, IntegerVector W,
                         Nullable<IntegerVector> cluster_codes) {
   const int n = static_cast<int>(folds.size());
@@ -231,4 +246,31 @@ List dr_cpp_check_folds(IntegerVector folds, int K, IntegerVector W,
   }
   return List::create(_["counts"] = counts, _["sizes"] = sizes,
                       _["n_split_clusters"] = n_split);
+}
+
+// First-appearance dense 0-based codes for an integer vector (the same result as
+// match(x, unique(x)) - 1L) via a direct-address table. Returns NULL when x has
+// NA or its range is too wide for a table (caller falls back to match()).
+// [[Rcpp::export(rng = false)]]
+SEXP dr_cpp_dense_codes(IntegerVector x) {
+  const R_xlen_t n = x.size();
+  if (n == 0) return R_NilValue;
+  int lo = x[0], hi = x[0];
+  for (R_xlen_t i = 0; i < n; ++i) {
+    const int v = x[i];
+    if (v == NA_INTEGER) return R_NilValue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  const double width = static_cast<double>(hi) - static_cast<double>(lo) + 1.0;
+  if (width > 4.0 * static_cast<double>(n) + 1024.0) return R_NilValue;
+  std::vector<int> table(static_cast<size_t>(width), -1);
+  IntegerVector out(n);
+  int next = 0;
+  for (R_xlen_t i = 0; i < n; ++i) {
+    int &slot = table[static_cast<size_t>(static_cast<double>(x[i]) - lo)];
+    if (slot < 0) slot = next++;
+    out[i] = slot;
+  }
+  return out;
 }
