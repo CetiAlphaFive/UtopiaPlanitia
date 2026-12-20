@@ -53,3 +53,100 @@ vi <- cf_loco(cf)
 summary(vi)
 plot(vi)
 ```
+
+## DR-learner
+
+`dr_learner()` is a cross-fitted doubly robust learner (Kennedy, 2023) for the
+average treatment effect and the CATE. It takes plain vectors and data frames,
+handles missing values and factors natively, and does not need tidyhte or
+SuperLearner. The default engine is a [roadrunner](https://github.com/CetiAlphaFive/roadrunner)
+forest; `engine = "mlr3"` accepts any mlr3 learner.
+
+```r
+set.seed(1995)
+n <- 1000
+X <- data.frame(x1 = rnorm(n), x2 = rnorm(n))
+W <- rbinom(n, 1, 0.5)
+Y <- X$x1 + W * (1 + X$x2) + rnorm(n)   # average effect = 1
+
+fit <- dr_learner(Y, W, X, e = 0.5, folds = 5)  # e = 0.5: known propensity
+summary(fit)                                    # average effect and its SE
+head(fit$tau)                                   # out-of-fold CATE
+predict(fit, newdata = X[1:5, ])                # CATE for new rows
+```
+
+The default second stage (`"nested"`) repeats stage 1 inside each outer fold,
+so it costs about `K` times the stage-1 run time; `second_stage = "crossfit"`
+is cheaper. Moderator curves, variable importance, diagnostics and plots for
+`dr_learner` fits are not included yet.
+
+### Choosing learners
+
+The default is a roadrunner forest. With a roadrunner whose `meep()` exports
+`meep_learners()` (0.0.0.9089 or later),
+other learners are one word, and several words make a stack:
+
+| `learners =`      | targets          | NA / factors | weights                    | notes |
+|:------------------|:-----------------|:-------------|:---------------------------|:------|
+| `"frf"` (default) | both             | native       | yes                        | direct loop, any roadrunner |
+| `"bart"`          | both             | expanded / imputed (0.0.0.9089) | continuous targets only | roadrunner's own bart |
+| `"boosted_trees"` | both             | native       | yes                        | |
+| `"enet"`          | binary only      | expanded / imputed | binary only          | pair with another learner |
+| `"tabpfn"`        | both             | native       | no                         | optional `tabpfn` package, Python, CPU limit 5000 rows, slow |
+| `"ares"`, `"krls"`, `"ols"`, `"logreg"`, `"plda"`, `"bgam"` | see `meep_learners()` | expanded / imputed | mostly | any supported roadrunner |
+
+(From `roadrunner::meep_learners()` of roadrunner 0.0.0.9089; the function is
+the source of truth.)
+
+```r
+fit_bart  <- dr_learner(Y, W, X, e = 0.5, learners = "bart")
+fit_stack <- dr_learner(Y, W, X, e = 0.5, learners = c("frf", "bart"))
+# fit_tab <- dr_learner(Y, W, X, e = 0.5, second_stage = "crossfit",
+#                       learners = "tabpfn")   # slow; needs Python and tabpfn
+```
+
+On the released roadrunner 0.0.0.9085 only `"frf"` and the six built-in
+names (and the mlr3 engine) are available, exactly as before; other names stop
+with a message that says which roadrunner is needed. The upgraded `meep()` is
+on roadrunner's main branch (version 0.0.0.9089 or later); install it with
+`remotes::install_github("CetiAlphaFive/roadrunner")`.
+
+Things to know:
+
+* **Missing values.** Which learners take missing values natively is read
+  from the installed roadrunner's `meep_learners()` table. With roadrunner
+  0.0.0.9089 these are `frf`, `boosted_trees` and `tabpfn`.
+  With the default `na.action = "native"`, a set that contains a learner that
+  cannot (so `"bart"` there, and `c("frf", "bart")`) stops with an error
+  naming it. `na.action = "impute"` opts in: those learners are
+  median/mode-imputed inside each fit (bart on 0.0.0.9089) and the native ones
+  use the values as they are. A later roadrunner whose bart takes missing
+  values natively is picked up with no change in UtopiaPlanitia (verified
+  against a local, unpublished roadrunner build: `"bart"` and `c("frf",
+  "bart")` ran on data with missing values, finite nuisances, no fold
+  failures). Do not count on it until such a roadrunner is released.
+* **Weights.** `bart` with `weights` and an estimated propensity (or a binary
+  outcome) is an error; `tabpfn` and `plda` take no weights. When `weights`
+  are given and `e` is estimated, the propensity model is weighted on every
+  path. This changes the numbers of the forest and mlr3 paths in that case
+  only.
+* **Stacks are not strictly out-of-fold.** A stack's weights are fitted on all
+  rows' outcomes, so a fold's stacked predictions move when that fold's
+  outcomes change. Single learners and `ensemble = "average"` are exactly
+  out-of-fold. If strict cross-fitting matters, use one of those, or
+  `second_stage = "nested"` for the effect model (measured leak-free with a
+  stack). In one check, adding 10 to one outcome moved that row's own stacked
+  prediction by 0.26, and by exactly 0 with `"average"`. The average effect
+  and the scores come from the main first stage.
+* **Failed fits.** Every failed learner fit is one row of
+  `$nuisance$fold_failures` and is counted in a warning; a learner that
+  failed on every fold is flagged because a stack then drops it.
+* **TabPFN** is optional, needs the `tabpfn` package and a working Python
+  environment, is slow, and on a CPU is limited to 5000 rows per fit. Nothing
+  is downloaded when the package is installed or checked.
+
+**Installation note.** `dr_learner()` has compiled code, so installing from
+source needs a C++ compiler. It also needs
+[roadrunner](https://github.com/CetiAlphaFive/roadrunner) (>= 0.0.0.9085),
+which is on GitHub, not CRAN; `pak::pak()` installs it automatically through
+the `Remotes` field.

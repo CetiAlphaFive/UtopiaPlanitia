@@ -63,3 +63,13 @@ reference:
       - summary.loco_vimp
       - print.loco_vimp
       - plot.loco_vimp
+
+  - title: DR-Learner
+    desc: Cross-fitted Kennedy DR-learner for average and conditional treatment effects, with compiled helpers.
+    contents:
+      - dr_learner
+      - dr_scores
+      - dr_folds
+      - dr_pseudo
+      - dr_ate
+      - dr_learner-methods

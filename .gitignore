@@ -60,3 +60,8 @@ runs/
 
 # testthat plot artifact
 Rplots.pdf
+
+# Compiled code
+src/*.o
+src/*.so
+src/*.dll
