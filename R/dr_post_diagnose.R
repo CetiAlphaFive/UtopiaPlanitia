@@ -69,7 +69,8 @@ dr_diagnose <- function(fit, alpha = 0.05, bins = 10L) {
   r0 <- which(W == 0L); r1 <- which(W == 1L)
   mu_own <- ifelse(W == 1L, nu$mu1, nu$mu0)
   pooled <- arm_row("pooled", seq_len(fit$n), mu_own)
-  within <- sum(w * (Y - ifelse(W == 1L, sum(w[r1] * Y[r1]) / sum(w[r1]), sum(w[r0] * Y[r0]) / sum(w[r0])))^2) / sum(w)
+  arm_mean <- ifelse(W == 1L, sum(w[r1] * Y[r1]) / sum(w[r1]), sum(w[r0] * Y[r0]) / sum(w[r0]))
+  within <- sum(w * (Y - arm_mean)^2) / sum(w)
   pooled$r2 <- 1 - pooled$mse / within
   outcome <- rbind(arm_row("control", r0, nu$mu0), arm_row("treated", r1, nu$mu1), pooled)
 
@@ -142,7 +143,8 @@ dr_diagnose <- function(fit, alpha = 0.05, bins = 10L) {
   notes <- character()
   learners <- .dr_diag_learners(fit, nu, Y, W, w)
   if (any(learners$note)) {
-    notes <- c(notes, "per-learner errors and losses are NA: this fit stores no per-learner predictions (refit with a current UtopiaPlanitia to store them).")
+    notes <- c(notes, paste("per-learner errors and losses are NA: this fit stores no per-learner predictions",
+                            "(refit with a current UtopiaPlanitia to store them)."))
   }
   learners$note <- NULL
 
@@ -251,10 +253,12 @@ print.dr_diagnose <- function(x, ...) {
                 p$auc, p$brier, p$calibration_intercept, p$calibration_slope, p$n_clipped))
   }
   o <- x$overlap
-  cat(sprintf("\nOverlap: share of e below 0.05 %.3f, above 0.95 %.3f\n", o$share_below_0.05, o$share_above_0.95))
+  cat(sprintf("\nOverlap: share of e below 0.05 %.3f, above 0.95 %.3f\n",
+              o$share_below_0.05, o$share_above_0.95))
   print(o$ess, row.names = FALSE, digits = 3)
   s <- x$scores
-  cat(sprintf("\nScores: sd %.3f, excess kurtosis %.2f, %d beyond 5 sd, top 1%% carry %.1f%% of the squared deviations\n",
+  cat(sprintf(paste0("\nScores: sd %.3f, excess kurtosis %.2f, %d beyond 5 sd, ",
+                     "top 1%% carry %.1f%% of the squared deviations\n"),
               s$sd, s$excess_kurtosis, s$n_beyond_5sd, 100 * s$share_ss_top1pct))
   cat(sprintf("  ATE %.4f (SE %.4f); winsorised at 1%%/99%% %.4f (SE %.4f); difference %.4f\n",
               s$ate, s$ate_se, s$ate_wins, s$ate_wins_se, s$ate_diff))

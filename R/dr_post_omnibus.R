@@ -133,12 +133,14 @@ dr_omnibus <- function(fit, method = c("sequential", "oof"), learner = NULL,
               call. = FALSE)
     }
     if (is.null(fit$tau)) {
-      stop("method = \"oof\" needs the out-of-fold effect predictions of a fit with second_stage = \"nested\" or \"crossfit\"; use method = \"sequential\" with a `learner`, or refit.",
+      stop("method = \"oof\" needs the out-of-fold effect predictions of a fit with second_stage = ",
+           "\"nested\" or \"crossfit\"; use method = \"sequential\" with a `learner`, or refit.",
            call. = FALSE)
     }
     if (identical(ss, "crossfit")) {
-      warning("second_stage = \"crossfit\": the out-of-fold predictions saw the other folds' scores, whose nuisances saw the test fold; the null is only second-order valid. second_stage = \"nested\" is valid.",
-              call. = FALSE)
+      warning("second_stage = \"crossfit\": the out-of-fold predictions saw the other folds' scores, ",
+              "whose nuisances saw the test fold; the null is only second-order valid. ",
+              "second_stage = \"nested\" is valid.", call. = FALSE)
     }
     for (k in seq_len(K)) {
       te <- which(fd == k)

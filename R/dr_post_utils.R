@@ -130,7 +130,8 @@
 .dr_effect_engine <- function(fit, V = fit$V) {
   sp <- fit$spec
   if (is.null(sp) || is.null(fit$effect_model)) {
-    stop("this fit has no stored effect learner (made by an older UtopiaPlanitia, or second_stage = \"none\"): refit with a current UtopiaPlanitia / second_stage != 'none', or pass `learner`.",
+    stop("this fit has no stored effect learner (made by an older UtopiaPlanitia, or second_stage = ",
+         "\"none\"): refit with a current UtopiaPlanitia / second_stage != 'none', or pass `learner`.",
          call. = FALSE)
   }
   n <- fit$n

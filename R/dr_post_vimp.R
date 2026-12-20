@@ -61,7 +61,25 @@
 #' of calls actually made.
 #'
 #' @section Measured cost:
-#' COST_PLACEHOLDER
+#' Simulated data, `n = 1000`, `p = 15` moderators, known propensity, a
+#' 5-fold `dr_learner(second_stage = "crossfit")` fit and the default
+#' `folds = 4` of `dr_vimp()`, 6 threads, CPU only. The roadrunner `meep()`
+#' path with `learners = "bart"` and with `learners = c("frf", "bart")`: one
+#' `dr_vimp()` made 32 effect-learner calls (as counted in `$n_fits`) in about
+#' 38 seconds for each learner set, against about 5 seconds for the whole
+#' `dr_learner()` fit (a multiplier of about 8 on the fit), at about 1.2
+#' seconds per call. Each call cross-fits the effect learner inside `meep()`
+#' on the three training folds, so by the design of `meep()` it fits each
+#' learner on `K_v - 1` inner folds plus once on all training rows (`K_v`
+#' learner fits; 128 BART fits and 256 forest-and-BART fits per `dr_vimp()`);
+#' the per-fit time implied by the measurement agrees with that count. This is
+#' one fit object, that is one contrast: four contrasts take about four
+#' times as long (about 2.5 minutes here). A single direct-forest call is
+#' about 0.02 seconds. The cost grows linearly with `p` and with `K_v`, and
+#' with the effect learner's own cost; `learner = ` with a cheap function, or
+#' `moderators = ` / `groups = ` to remove fewer sets, reduces it
+#' proportionally. The measurement was made once on this machine and is a
+#' guide, not a guarantee.
 #'
 #' @param fit A [dr_learner()] fit.
 #' @param moderators `NULL` (every column of `fit$V` is removed in turn) or

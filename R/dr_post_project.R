@@ -88,10 +88,10 @@ dr_project <- function(fit, moderators = NULL, joint = FALSE, standardize = TRUE
   mods <- .dr_pick_moderators(fit, moderators)
   phi <- fit$scores; w <- .dr_w(fit)
   codes <- .dr_cluster_codes(fit$clusters)
-  skipped <- data.frame(moderator = character(), term = character(), reason = character(),
-                        stringsAsFactors = FALSE)
+  sk <- new.env(parent = emptyenv()); sk$rows <- list()
   add_skip <- function(m, term, why) {
-    skipped[nrow(skipped) + 1L, ] <<- list(m, term, why)
+    sk$rows[[length(sk$rows) + 1L]] <- data.frame(moderator = m, term = term, reason = why,
+                                                  stringsAsFactors = FALSE)
   }
   groups <- if (joint) list(mods) else as.list(mods)
   labels <- if (joint) "joint" else mods
@@ -157,10 +157,14 @@ dr_project <- function(fit, moderators = NULL, joint = FALSE, standardize = TRUE
                               p_F_classical = stats::pf(fcl, length(slope), dfr, lower.tail = FALSE),
                               n = reg$n, vcov = reg$vcov_type, stringsAsFactors = FALSE)
   }
+  skipped <- if (length(sk$rows)) do.call(rbind, sk$rows) else
+    data.frame(moderator = character(), term = character(), reason = character(), stringsAsFactors = FALSE)
   tab_df <- if (length(tab)) do.call(rbind, tab) else NULL
   tests_df <- if (length(tests)) do.call(rbind, tests) else NULL
-  if (is.null(tests_df)) stop("no moderator could be projected; see the reasons in the skipped moderators.",
-                              call. = FALSE)
+  if (is.null(tests_df)) {
+    stop("no moderator could be projected: ",
+         paste(sprintf("%s (%s)", skipped$moderator, skipped$reason), collapse = ", "), ".", call. = FALSE)
+  }
   tests_df$p_adj <- if (joint) tests_df$p else stats::p.adjust(tests_df$p, method = adjust)
   rownames(tab_df) <- NULL; rownames(tests_df) <- NULL
   structure(list(table = tab_df, tests = tests_df, joint = joint, standardize = standardize,
