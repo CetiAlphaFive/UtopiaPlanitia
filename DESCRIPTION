@@ -1,6 +1,6 @@
 Package: UtopiaPlanitia
 Title: Variable Importance, Heterogeneity Tests, and Visualization for Causal Forests
-Version: 0.4.0
+Version: 0.5.0
 Authors@R: person("Jack T.", "Rametta", , "jtrametta@gmail.com", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-9841-146X"))
 Maintainer: Jack T. Rametta <jtrametta@gmail.com>
@@ -17,7 +17,13 @@ URL: https://github.com/CetiAlphaFive/UtopiaPlanitia, https://cetialphafive.gith
 BugReports: https://github.com/CetiAlphaFive/UtopiaPlanitia/issues
 Imports:
   grf (>= 2.3.2),
-  rlang
+  rlang,
+  Rcpp,
+  roadrunner (>= 0.0.0.9085),
+  stats,
+  utils
+LinkingTo: Rcpp
+Remotes: CetiAlphaFive/roadrunner
 Suggests:
   testthat (>= 3.0.0),
   ggplot2  (>= 3.5.1),
@@ -31,8 +37,11 @@ Suggests:
   glmnet,
   xgboost,
   dbarts,
-  mlr3,
+  mlr3 (>= 1.0.0),
   mlr3learners,
+  mlr3pipelines,
+  rpart,
+  tidyhte,
   mlr3tuning,
   paradox,
   future,
@@ -41,4 +50,3 @@ Suggests:
   survival
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.0.0
-RoxygenNote: 7.3.3
