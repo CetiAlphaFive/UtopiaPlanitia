@@ -163,6 +163,11 @@
   (roadrunner is not on CRAN and comes through `Remotes`; moved URLs).
   The NOTE is the compiler flags of this machine.
 
+- **TabPFN advisory no longer claims CPU.** The message printed before a
+  `dr_learner(learners = "tabpfn")` call said “(CPU, slow)” even when
+  TabPFN ran on a GPU. It now reads “(slow without a GPU)”; the fit
+  count and the conditions under which it is shown are unchanged.
+
 ### New: `dr_learner()`, a Kennedy DR-learner with a compiled core
 
 - **What it is.**
